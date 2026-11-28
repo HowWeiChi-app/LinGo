@@ -357,6 +357,9 @@ struct SettingsTab: View {
                         .appFont(.footnote)
                 }
                 .listRowBackground(Color.appCard)
+
+                /* 7. 更新與簽名 */
+                UpdateSection()
             }
             .navigationTitle("設定")
             .scrollContentBackground(.hidden)

@@ -38,6 +38,7 @@ private struct AppRootView: View {
             if let modelContainer {
                 MainTabs()
                     .modelContainer(modelContainer)
+                    .modifier(UpdateReminders())   // 新版與簽名到期提醒（鎖定畫面蓋在它上面）
             } else {
                 VStack(spacing: 16) {
                     if let storeError {

@@ -13,6 +13,7 @@
 - **備份**：分享 CSV，或每天、每週、每月自動備份到本機或自選資料夾（含 iCloud 雲碟）；設定備份密碼後是 AES 加密的 `.lingo` 檔，沒設密碼就是未加密的 CSV
 - **安全與外觀**：Face ID 安全鎖、可換字體
 - **App 捷徑**：用 Siri 或捷徑 App「記一筆支出」
+- **App 內更新**（側載版）：打開時檢查新版、簽名快到期時提醒，交給 SideInstaller 重新安裝
 
 貨幣目前只有新台幣。規劃中的學生功能寫在[路線圖](docs/路線圖.md)。
 
@@ -46,6 +47,7 @@
 |---|---|
 | `ios/` | iPhone App（原生 SwiftUI），程式碼在 `ios/LinGo/`。分頁是 `SummaryTab`、`LedgerTab`、`RecordTab`、`AnalyticsTab`、`SettingsTab`，資料模型在 `Core.swift`，備份在 `Backup.swift`、`BackupImport.swift` |
 | `docs/` | 專案架構（`專案架構.md`）、路線圖（`路線圖.md`） |
+| `release/` | 更新資訊（`latest.json`），已安裝的 App 讀它檢查新版 |
 | `tools/` | 發版腳本（`發版.sh`） |
 | `.github/workflows/` | 自動化流程：編譯 iPhone App |
 
@@ -84,4 +86,4 @@ CSV 和加密備份的內容相同，只有交易紀錄：
 
 程式碼以 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) 授權（全文見 `LICENSE`）：可以免費使用、修改和分享，但不能用在商業用途。介面使用的 Apple SF Symbols 依 Apple 的授權使用。
 
-帳本資料存在自己的裝置上；備份存到哪裡由你決定。
+帳本資料存在自己的裝置上；備份存到哪裡由你決定。App 打開時和進入設定頁時會向 GitHub 讀取版本資訊，不會送出帳本資料。
