@@ -1,0 +1,29 @@
+# 編譯 iPhone App（原生 SwiftUI）：ios/ 有變動就會執行，確認程式能編譯成功。
+
+name: 編譯 iPhone App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # App 最低版本是 iOS 27，需要 Xcode 27 以上
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: 編譯（不簽名）
+        run: |
+          xcodebuild -project ios/LinGo.xcodeproj -target LinGo \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO build

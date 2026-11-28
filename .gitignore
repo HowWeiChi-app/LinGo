@@ -1,0 +1,11 @@
+# 系統與工具
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# 編譯和發版輸出
+build/
+dist/
+*.xcarchive
+*.ipa
