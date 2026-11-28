@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Combine
 
 struct SummaryTab: View {
     @Query(sort: \Account.name) private var accounts: [Account]
@@ -8,12 +9,24 @@ struct SummaryTab: View {
 
     @State private var selectedMonth = Date()
 
+    // 零用錢倒數用的「現在」；回到前景或跨日時更新
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var now = Date()
+
     // 月份切換時資料淡出淡入的時長（和 PeriodSwitcher 對齊）
     private static let monthFadeDuration = 0.25
 
     var body: some View {
         NavigationStack {
             List {
+                // MARK: 零用錢倒數（有零用錢訂閱才顯示，不受月份切換影響）
+                if let countdown = AllowanceCountdown(transactions: transactions, now: now) {
+                    Section("零用錢倒數") {
+                        allowanceSummary(countdown)
+                            .listRowBackground(Color.appCard)
+                    }
+                }
+
                 // MARK: 月份範圍選擇（純 row）
                 Section("月份範圍選擇") {
                     PeriodSwitcher(date: $selectedMonth, component: .month)
@@ -66,7 +79,39 @@ struct SummaryTab: View {
             .scrollContentBackground(.hidden)
             .background(Color.appBackground.ignoresSafeArea())
             .navigationTitle("摘要")
+            .onAppear { now = Date() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { now = Date() }
+            }
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: .NSCalendarDayChanged)
+                    .receive(on: RunLoop.main)
+            ) { _ in now = Date() }
         }
+    }
+
+    // MARK: - 零用錢倒數內容
+
+    private func allowanceSummary(_ countdown: AllowanceCountdown) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                if countdown.daysLeft > 0 {
+                    Text("距離下次發零用錢還有 \(countdown.daysLeft) 天，每天平均還能花 $\(Int(countdown.dailyAmount))")
+                } else {
+                    Text("今天發零用錢，今天還能花 $\(Int(countdown.dailyAmount))")
+                }
+            }
+            .appFont(.title2, weight: .bold)
+            .foregroundStyle(Color.appTextTitle)
+
+            if countdown.remaining < 0 {
+                Text("本期已超支 $\(Int(-countdown.remaining))")
+                    .appFont(.caption)
+                    .foregroundStyle(Color.appTextStriking)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: - 本月預算監控內容（依指定月份）
