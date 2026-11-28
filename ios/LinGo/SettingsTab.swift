@@ -347,7 +347,7 @@ struct SettingsTab: View {
                         Text("當前版本")
                             .foregroundStyle(Color.appTextBody)
                         Spacer()
-                        Text("27.0.0")
+                        Text("0.1.0")
                             .foregroundStyle(Color.appTextBody.opacity(0.7))
                     }
                 } header: {

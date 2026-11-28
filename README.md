@@ -46,13 +46,14 @@
 |---|---|
 | `ios/` | iPhone App（原生 SwiftUI），程式碼在 `ios/LinGo/`。分頁是 `SummaryTab`、`LedgerTab`、`RecordTab`、`AnalyticsTab`、`SettingsTab`，資料模型在 `Core.swift`，備份在 `Backup.swift`、`BackupImport.swift` |
 | `docs/` | 專案架構（`專案架構.md`）、路線圖（`路線圖.md`） |
+| `tools/` | 發版腳本（`發版.sh`） |
 | `.github/workflows/` | 自動化流程：編譯 iPhone App |
 
 ## 安裝
 
 需求：iOS 27、Xcode 27。
 
-用 Xcode 打開 `ios/LinGo.xcodeproj`，在 Signing & Capabilities 換成自己的 Team，執行到 iPhone 或模擬器。
+沒有簽名的安裝檔和側載步驟在 [GitHub Releases](https://github.com/HowWeiChi-app/LinGo/releases)。自己編譯：用 Xcode 打開 `ios/LinGo.xcodeproj`，在 Signing & Capabilities 換成自己的 Team，執行到 iPhone 或模擬器。
 
 只想確認能不能編譯：
 
