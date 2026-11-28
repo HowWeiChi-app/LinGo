@@ -1,0 +1,6 @@
+{
+  "version": "0.1.0",
+  "build": 1,
+  "notes": "・新增 App 內更新和簽名到期提醒",
+  "ipa": "https://github.com/HowWeiChi-app/LinGo/releases/download/v0.1.0/LinGo-0.1.0.ipa"
+}
