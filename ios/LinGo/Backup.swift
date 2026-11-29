@@ -204,7 +204,7 @@ enum CSVExportService {
         var errorDescription: String? {
             switch self {
             case .noBackupPassword:
-                return "尚未設定備份密碼。請先到設定 →「數據與備份」設定備份密碼，才能建立加密備份。"
+                return "尚未設定備份密碼。請先到設定 →「備份」設定備份密碼，才能建立加密備份。"
             }
         }
     }

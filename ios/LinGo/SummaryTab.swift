@@ -27,38 +27,25 @@ struct SummaryTab: View {
                     }
                 }
 
-                // MARK: 月份範圍選擇（純 row）
-                Section("月份範圍選擇") {
+                // MARK: 1. 月份切換、消費總額、預算（同一張卡片）
+                Section("消費與預算") {
                     PeriodSwitcher(date: $selectedMonth, component: .month)
                         .listRowBackground(Color.appCard)
-                }
+                        .listRowSeparator(.hidden)
 
-                // MARK: 1. 本月消費總額
-                Section("本月消費總額") {
                     FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
-                        Text("NT$ \(Int(expense(in: month)))")
-                            .appFont(.largeTitle)
-                            .foregroundStyle(Color.appTextTitle)
-                            .padding(.vertical, 4)
+                        monthSummary(for: month)
                     }
                     .listRowBackground(Color.appCard)
                 }
 
-                // MARK: 2. 本月預算監控
-                Section("本月預算監控") {
-                    FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
-                        budgetProgress(for: month)
-                    }
-                    .listRowBackground(Color.appCard)
-                }
-
-                // MARK: 3. 資產淨值摘要
-                Section("資產淨值摘要") {
+                // MARK: 2. 資產淨值摘要
+                Section("資產淨值") {
                     netWorthSummary
                         .listRowBackground(Color.appCard)
                 }
 
-                // MARK: 4. 最近交易紀錄
+                // MARK: 3. 最近交易紀錄
                 Section("最近交易紀錄") {
                     if transactions.isEmpty {
                         Text("暫無交易明細，點擊下方「記帳」開始")
@@ -76,6 +63,7 @@ struct SummaryTab: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
             .background(Color.appBackground.ignoresSafeArea())
             .navigationTitle("摘要")
@@ -114,21 +102,18 @@ struct SummaryTab: View {
         .padding(.vertical, 4)
     }
 
-    // MARK: - 本月預算監控內容（依指定月份）
+    // MARK: - 消費總額與預算內容（依指定月份）
 
-    private func budgetProgress(for month: Date) -> some View {
+    private func monthSummary(for month: Date) -> some View {
         let spent = expense(in: month)
         let total = budgetAmount
         let percent = total > 0 ? spent / total : 0
+        let left = Int(total) - Int(spent)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("已花費：$\(Int(spent))")
-                Spacer()
-                Text("總預算：$\(Int(total))")
-            }
-            .appFont(.caption)
-            .foregroundStyle(Color.appTextBody.opacity(0.7))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("NT$ \(Int(spent))")
+                .appFont(.largeTitle)
+                .foregroundStyle(Color.appTextTitle)
 
             HStack(spacing: 12) {
                 // 月份換了（看不見時）→ GrowIn 重新由 0 長出，淡入時同步成長
@@ -145,6 +130,14 @@ struct SummaryTab: View {
                     .bold()
                     .foregroundStyle(Color.appTextStriking)
             }
+
+            HStack {
+                Text("總預算 $\(Int(total))")
+                Spacer()
+                Text(left >= 0 ? "剩餘 $\(left)" : "超支 $\(-left)")
+            }
+            .appFont(.caption)
+            .foregroundStyle(Color.appTextBody.opacity(0.7))
         }
         .padding(.vertical, 4)
     }

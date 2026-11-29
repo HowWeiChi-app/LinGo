@@ -137,6 +137,11 @@ struct LedgerTab: View {
             .onChange(of: selectedType) { _, _ in
                 selectedCategory = nil
             }
+            .onChange(of: categories) { _, newCategories in
+                if let category = selectedCategory, !newCategories.contains(category) {
+                    selectedCategory = nil
+                }
+            }
             .sheet(item: $editingTransaction) { tx in
                 EditTransactionView(transaction: tx)
             }

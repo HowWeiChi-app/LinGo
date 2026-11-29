@@ -211,11 +211,14 @@ struct RecordTab: View {
             // MARK: 預設值
 
             .onAppear {
+                dropDeletedSelections()
                 if selectedFromAccount == nil { selectedFromAccount = defaultAccount }
                 if selectedCategory == nil {
                     selectedCategory = defaultCategory(for: transactionType)
                 }
             }
+            .onChange(of: accounts) { _, _ in dropDeletedSelections() }
+            .onChange(of: categories) { _, _ in dropDeletedSelections() }
             .onChange(of: transactionType) { _, newType in
                 if newType == .transfer {
                     selectedCategory = nil
@@ -225,6 +228,21 @@ struct RecordTab: View {
             }
         }
         .tint(Color.appTextStriking)   // 蓋掉從 TabView 繼承的 appCard tint
+    }
+
+    // MARK: 清掉已刪除的選取
+
+    /// 帳戶或分類被刪掉（含清除所有資料）後換回預設值，避免指向不存在的資料
+    private func dropDeletedSelections() {
+        if let account = selectedFromAccount, !accounts.contains(account) {
+            selectedFromAccount = defaultAccount
+        }
+        if let account = selectedToAccount, !accounts.contains(account) {
+            selectedToAccount = nil
+        }
+        if let category = selectedCategory, !categories.contains(category) {
+            selectedCategory = defaultCategory(for: transactionType)
+        }
     }
 
     // MARK: 儲存交易
@@ -267,6 +285,7 @@ struct RecordTab: View {
         }
         modelContext.insert(newTransaction)
         try? modelContext.save()
+        Task { await Reminders.recordedToday() }
 
         resetForm()
         recurrence = .monthly

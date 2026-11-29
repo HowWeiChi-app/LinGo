@@ -12,10 +12,10 @@ struct ShareItem: Identifiable {
 struct SettingsTab: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Account.name) private var accounts: [Account]
-    @State private var editingAccount: Account?
     @Query private var budgets: [Budget]
 
     @StateObject private var securityManager = SecurityManager.shared
+    private var cloud: Cloud { .shared }
 
     // MARK: - 字體設定
 
@@ -23,12 +23,26 @@ struct SettingsTab: View {
     @AppStorage(AppFontStyle.revisionKey) private var fontRevision = 0
     @State private var isDownloadingFont = false
 
+    // MARK: - 外觀
+
+    @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
+    @Bindable private var themeStore = ThemeStore.shared
+
+    // MARK: - 每日提醒
+
+    @AppStorage(Reminders.Keys.on) private var reminderOn = false
+    @AppStorage(Reminders.Keys.minutes) private var reminderMinutes = Reminders.defaultMinutes
+    @Environment(\.scenePhase) private var scenePhase
+
+    // MARK: - 清除資料
+
+    @State private var showWipeConfirm = false
+
     // MARK: - 自動匯出設定
 
     @AppStorage(CSVExportService.Keys.enabled)  private var autoExportEnabled = false
     @AppStorage(CSVExportService.Keys.interval) private var autoExportIntervalRaw = ExportInterval.weekly.rawValue
     @AppStorage(CSVExportService.Keys.keep)     private var autoExportKeep = 5
-    @AppStorage(CSVExportService.Keys.last)     private var lastAutoExport: Double = 0
 
     // MARK: - 匯入狀態
 
@@ -69,7 +83,6 @@ struct SettingsTab: View {
 
     // MARK: - 彈窗狀態
 
-    @State private var showAddAccountSheet = false
     @State private var showBudgetSettingSheet = false
 
     // MARK: - 選單選項
@@ -78,16 +91,9 @@ struct SettingsTab: View {
         AppFontStyle.allCases.map { (label: $0.rawValue, value: $0.rawValue) }
     }
 
-    private var intervalOptions: [(label: String, value: String)] {
-        ExportInterval.allCases.map { (label: $0.rawValue, value: $0.rawValue) }
+    private var appearanceOptions: [(label: String, value: Int)] {
+        AppearanceMode.allCases.map { (label: $0.name, value: $0.rawValue) }
     }
-
-    private let keepOptions: [(label: String, value: Int)] = [
-        (label: "3 份", value: 3),
-        (label: "5 份", value: 5),
-        (label: "10 份", value: 10),
-        (label: "不限", value: 0)
-    ]
 
     /// 匯入可選的檔案類型（含加密備份 .lingo 與舊版 .cmoney）
     private var importContentTypes: [UTType] {
@@ -109,276 +115,222 @@ struct SettingsTab: View {
         return "略過重複 \(p.duplicates) 筆、格式錯誤 \(p.invalid) 筆。CSV 不含帳戶餘額，請選擇是否讓這些交易影響目前餘額。"
     }
 
+    /// 帳戶列的狀態文字
+    private var accountSummary: String {
+        accounts.isEmpty ? "尚未新增" : accounts.map(\.name).joined(separator: "、")
+    }
+
+    /// 每日提醒列的狀態文字
+    private var reminderSummary: String {
+        guard reminderOn else { return "關閉" }
+        return NotificationAccess.shared.denied ? "通知未開啟" : "每天 \(Reminders.timeText(reminderMinutes))"
+    }
+
+    /// 自動備份列的狀態文字
+    private var autoBackupSummary: String {
+        guard autoExportEnabled else { return "關閉" }
+        let keep = autoExportKeep == 0 ? "不限份數" : "保留 \(autoExportKeep) 份"
+        return "\(autoExportIntervalRaw)・\(keep)"
+    }
+
     // MARK: - View
 
     var body: some View {
         NavigationStack {
             Form {
-                /* 1. 帳戶管理 */
-                Section {
-                    ForEach(accounts) { account in
-                        HStack {
-                            Image(systemName: getAccountIcon(account.type))
-                                .foregroundStyle(Color.appTextStriking)
-                                .frame(width: 24)
-
-                            Text(account.name)
-                                .foregroundStyle(Color.appTextBody)
-
-                            Spacer()
-
-                            Text("$\(Int(account.balance))")
-                                .bold()
-                                .foregroundStyle(Color.appTextBody.opacity(0.7))
+                Group {
+                    /* 0. 帳號與方案 */
+                    Section("帳號") {
+                        NavigationLink {
+                            CloudAccountView()
+                        } label: {
+                            SettingsRow("person.crop.circle.fill", "帳號", cloud.session?.email ?? "登入後確認 Pro")
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture { editingAccount = account }
-                    }
-                    .onDelete(perform: deleteAccount)
 
-                    Button {
-                        showAddAccountSheet = true
-                    } label: {
-                        Label("新增帳戶/錢包", systemImage: "plus.circle")
-                            .foregroundStyle(Color.appTextStriking)
-                    }
-                } header: {
-                    Text("帳戶管理")
-                } footer: {
-                    Text("左滑刪除帳戶。點一下編輯帳戶名稱、類別與餘額。")
-                        .appFont(.footnote)
-                }
-                .listRowBackground(Color.appCard)
-
-                /* 2. 預算與週期設定 */
-                Section {
-                    HStack {
-                        Text("每月總預算")
-                            .foregroundStyle(Color.appTextBody)
-
-                        Spacer()
-
-                        let currentBudget = budgets.first?.totalAmount ?? 10000.0
-
-                        Text("$\(Int(currentBudget))")
-                            .bold()
-                            .foregroundStyle(Color.appTextStriking)
+                        NavigationLink {
+                            ProSettingsView()
+                        } label: {
+                            SettingsRow("sparkles", "零記 Pro", cloud.planName)
+                        }
                     }
 
-                    Button {
-                        showBudgetSettingSheet = true
-                    } label: {
-                        Label("修改每月最高預算", systemImage: "slider.horizontal.3")
-                            .foregroundStyle(Color.appTextStriking)
+                    /* 1. 帳本：帳戶、預算、提醒 */
+                    Section("帳本") {
+                        NavigationLink {
+                            AccountSettings()
+                        } label: {
+                            SettingsRow("creditcard.fill", "帳戶", accountSummary)
+                        }
+
+                        Button {
+                            showBudgetSettingSheet = true
+                        } label: {
+                            SettingsRow("chart.pie.fill", "每月預算",
+                                        "$\(Int(budgets.first?.totalAmount ?? 10000).formatted())")
+                        }
+
+                        NavigationLink {
+                            ReminderSettings()
+                        } label: {
+                            SettingsRow("bell.fill", "每日提醒", reminderSummary)
+                        }
                     }
-                } header: {
-                    Text("預算配置")
-                } footer: {
-                    Text("預算用來計算每月剩餘額度，不會限制實際記帳。")
-                        .appFont(.footnote)
-                }
-                .listRowBackground(Color.appCard)
 
-                /* 3. 外觀（字體） */
-                Section {
-                    AppMenuPicker(
-                        title: "字體",
-                        options: fontOptions,
-                        selection: $fontStyleRaw,
-                        icon: "textformat.alt"
-                    )
+                    /* 2. 外觀：淺深色、字體、主題色 */
+                    Section {
+                        AppMenuPicker(
+                            title: "外觀",
+                            options: appearanceOptions,
+                            selection: $appearanceRaw
+                        )
 
-                    Toggle(isOn: Binding(
-                        get: { securityManager.isBiometricLockEnabled },
-                        set: { newValue in
-                            if newValue {
-                                // 啟用：驗證成功才真正開啟
-                                securityManager.authenticate(reason: "驗證以啟用安全鎖") { success in
-                                    if success {
-                                        securityManager.isBiometricLockEnabled = true
-                                        securityManager.isUnlocked = true
+                        AppMenuPicker(
+                            title: "字體",
+                            options: fontOptions,
+                            selection: $fontStyleRaw
+                        )
+
+                        ThemeGrid(selection: $themeStore.themeID)
+                            .padding(.vertical, 6)
+                    } header: {
+                        Text("外觀")
+                    } footer: {
+                        if isDownloadingFont {
+                            Text("正在下載字體…")
+                                .appFont(.footnote)
+                        }
+                    }
+
+                    /* 3. 安全 */
+                    Section("安全") {
+                        Toggle(isOn: Binding(
+                            get: { securityManager.isBiometricLockEnabled },
+                            set: { newValue in
+                                if newValue {
+                                    // 啟用：驗證成功才真正開啟
+                                    securityManager.authenticate(reason: "驗證以啟用安全鎖") { success in
+                                        if success {
+                                            securityManager.isBiometricLockEnabled = true
+                                            securityManager.isUnlocked = true
+                                        }
                                     }
-                                }
-                            } else {
-                                // 停用：必須先驗證本人，才准關閉
-                                securityManager.authenticate(reason: "驗證以關閉安全鎖") { success in
-                                    if success {
-                                        securityManager.isBiometricLockEnabled = false
-                                        securityManager.isUnlocked = true
+                                } else {
+                                    // 停用：必須先驗證本人，才准關閉
+                                    securityManager.authenticate(reason: "驗證以關閉安全鎖") { success in
+                                        if success {
+                                            securityManager.isBiometricLockEnabled = false
+                                            securityManager.isUnlocked = true
+                                        }
                                     }
                                 }
                             }
-                        }
-                    )) {
-                        Label(" Face ID 安全鎖", systemImage: "faceid")
-                            .foregroundStyle(Color.appTextBody)
-                    }
-                    .tint(Color.appTextStriking)
-                } header: {
-                    Text("一般設定")
-                } footer: {
-                    Text("自選字體需要連網下載，Menu, Alert, DatePicker 不會套用字體；Face ID 用於保護資料。")
-                        .appFont(.footnote)
-                }
-                .listRowBackground(Color.appCard)
-
-                /* 5. 資料備份與匯出 */
-                Section {
-                    Toggle(isOn: $autoExportEnabled) {
-                        Label(hasBackupPassword ? "自動加密備份" : "自動備份",
-                              systemImage: "clock.arrow.circlepath")
-                            .foregroundStyle(Color.appTextBody)
-                    }
-                    .tint(Color.appTextStriking)
-
-                    if autoExportEnabled {
-                        AppMenuPicker(
-                            title: "備份間隔",
-                            options: intervalOptions,
-                            selection: $autoExportIntervalRaw
-                        )
-
-                        AppMenuPicker(
-                            title: "保留最近份數",
-                            options: keepOptions,
-                            selection: $autoExportKeep
-                        )
-
-                        HStack {
-                            Text("上次自動備份")
+                        )) {
+                            Text("Face ID 安全鎖")
                                 .foregroundStyle(Color.appTextBody)
-                            Spacer()
-                            Text(lastAutoExport > 0
-                                 ? Date(timeIntervalSince1970: lastAutoExport)
-                                    .formatted(date: .abbreviated, time: .shortened)
-                                 : "尚未備份")
-                                .foregroundStyle(Color.appTextBody.opacity(0.7))
                         }
+                        .tint(Color.appTextStriking)
                     }
 
-                    Button {
-                        authorizeAction(reason: "驗證身分以管理備份密碼") {
-                            showPasswordMenu = true
+                    /* 4. 備份 */
+                    Section {
+                        NavigationLink {
+                            AutoBackupSettings()
+                        } label: {
+                            SettingsRow("clock.arrow.circlepath", "自動備份", autoBackupSummary)
                         }
-                    } label: {
-                        HStack {
-                            Label("備份密碼", systemImage: "key.fill")
-                                .foregroundStyle(Color.appTextStriking)
-                            Spacer()
-                            Text(hasBackupPassword ? "已設定" : "未設定")
-                                .appFont(.footnote)
-                                .foregroundStyle(Color.appTextBody.opacity(0.7))
-                        }
-                    }
 
-                    Button {
-                        authorizeAction(reason: "驗證身分以匯出資料") { exportNow() }
-                    } label: {
-                        Label("匯出並分享 CSV", systemImage: "square.and.arrow.up")
-                            .foregroundStyle(Color.appTextStriking)
-                    }
-
-                    Button {
-                        authorizeAction(reason: "驗證身分以匯入備份資料") { showImporter = true }
-                    } label: {
-                        Label("從備份匯入資料", systemImage: "square.and.arrow.down")
-                            .foregroundStyle(Color.appTextStriking)
-                    }
-
-                    Button {
-                        authorizeAction(reason: "驗證身分以變更備份儲存位置") { showFolderPicker = true }
-                    } label: {
-                        HStack {
-                            Label("備份儲存位置", systemImage: "externaldrive.badge.icloud")
-                                .foregroundStyle(Color.appTextStriking)
-                            Spacer()
-                            Text(backupFolderName ?? "本機（預設）")
-                                .appFont(.footnote)
-                                .foregroundStyle(Color.appTextBody.opacity(0.7))
-                        }
-                    }
-
-                    if backupFolderName != nil {
-                        Button(role: .destructive) {
-                            authorizeAction(reason: "驗證身分以將備份改存本機") {
-                                do {
-                                    _ = try CSVExportService.moveBackupsToLocal()
-                                    backupFolderName = nil
-                                } catch {
-                                    alertMessage = "搬回本機失敗：\(error.localizedDescription)"
-                                }
+                        Button {
+                            authorizeAction(reason: "驗證身分以管理備份密碼") {
+                                showPasswordMenu = true
                             }
                         } label: {
-                            Label("改回存本機", systemImage: "arrow.uturn.backward")
-                                .foregroundStyle(Color.appTextStrikingF)
+                            SettingsRow("key.fill", "備份密碼", hasBackupPassword ? "已設定" : "未設定")
+                        }
+
+                        Button {
+                            authorizeAction(reason: "驗證身分以變更備份儲存位置") { showFolderPicker = true }
+                        } label: {
+                            SettingsRow("externaldrive.fill", "儲存位置", backupFolderName ?? "本機（預設）")
+                        }
+
+                        if backupFolderName != nil {
+                            Button("改回存本機") {
+                                authorizeAction(reason: "驗證身分以將備份改存本機") {
+                                    do {
+                                        _ = try CSVExportService.moveBackupsToLocal()
+                                        backupFolderName = nil
+                                    } catch {
+                                        alertMessage = "搬回本機失敗：\(error.localizedDescription)"
+                                    }
+                                }
+                            }
+                        }
+
+                        Button("匯出並分享 CSV") {
+                            authorizeAction(reason: "驗證身分以匯出資料") { exportNow() }
+                        }
+
+                        Button("從備份匯入資料") {
+                            authorizeAction(reason: "驗證身分以匯入備份資料") { showImporter = true }
+                        }
+                    } header: {
+                        Text("備份")
+                    } footer: {
+                        Text(hasBackupPassword
+                             ? "備份會加密，分享的 CSV 不加密。忘記密碼就無法還原。"
+                             : "沒有備份密碼時，備份和分享的 CSV 都不加密。")
+                            .appFont(.footnote)
+                    }
+
+                    /* 5. 說明 */
+                    Section("說明") {
+                        SettingsInfoRow(title: "主要貨幣", value: "新台幣 (TWD)")
+                        SettingsInfoRow(title: "版本",
+                                        value: "\(AppUpdate.currentVersion)(\(AppUpdate.currentBuild))")
+                        NavigationLink {
+                            AboutView()
+                        } label: {
+                            Text("關於與授權")
+                                .foregroundStyle(Color.appTextBody)
                         }
                     }
-                } header: {
-                    Text("數據與備份")
-                } footer: {
-                    Text((hasBackupPassword
-                          ? "自動備份與手動備份皆為 AES 加密檔案，還原需輸入備份密碼。"
-                          : "目前未設定備份密碼，自動備份與手動備份皆為未加密 CSV，任何人取得檔案都能讀取。")
-                         + "透過分享匯出的 CSV 為未加密純文字。目前備份存放於「\(backupFolderName ?? "本機 Documents")」。儲存於 iCloud 雲碟裡的資料夾，刪除 App 後備份仍會留在雲端。"
-                         + (hasBackupPassword ? "忘記密碼將無法還原加密備份。" : ""))
-                        .appFont(.footnote)
+
+                    /* 6. 更新與簽名 */
+                    UpdateSection()
+
+                    /* 7. 重設與清除 */
+                    Section("重設與清除") {
+                        Button("清除所有資料", role: .destructive) {
+                            authorizeAction(reason: "驗證身分以清除所有資料") { showWipeConfirm = true }
+                        }
+                    }
                 }
                 .listRowBackground(Color.appCard)
-
-                /* 6. 其餘設定（結算貨幣 / 使用帳本） */
-                Section {
-                    HStack {
-                        Text("主要貨幣")
-                            .foregroundStyle(Color.appTextBody)
-                        Spacer()
-                        Text("新台幣 (TWD)")
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
-                    }
-
-                    HStack {
-                        Text("當前使用帳本")
-                            .foregroundStyle(Color.appTextBody)
-                        Spacer()
-                        Text("個人智慧主帳本")
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
-                    }
-
-                    HStack {
-                        Text("當前版本")
-                            .foregroundStyle(Color.appTextBody)
-                        Spacer()
-                        Text("0.1.0")
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
-                    }
-                } header: {
-                    Text("其他設定")
-                } footer: {
-                    Text("")
-                        .appFont(.footnote)
-                }
-                .listRowBackground(Color.appCard)
-
-                /* 7. 更新與簽名 */
-                UpdateSection()
             }
             .navigationTitle("設定")
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
+            .themedForm()
             .onAppear {
                 hasBackupPassword = BackupKeychain.hasPassword
                 backupFolderName = BackupFolderBookmark.displayName
             }
+            // 打開設定、或從系統設定回來時，看一下通知有沒有被關掉
+            .task { await NotificationAccess.shared.refresh() }
+            .task { await cloud.loadSubscription() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await NotificationAccess.shared.refresh() } }
+            }
             .onChange(of: fontStyleRaw) { _, newValue in
                 handleFontChanged(to: AppFontStyle(rawValue: newValue) ?? .system)
             }
-            .onChange(of: autoExportEnabled) { _, enabled in
-                if enabled {
-                    // 有密碼 → 加密備份；沒密碼 → 未加密備份
-                    CSVExportService.runAutoExportIfNeeded(in: modelContext)
-                }
+            .onChange(of: appearanceRaw) { _, _ in AppearanceMode.apply() }
+            .onChange(of: themeStore.themeID) { _, _ in
+                AppFontStyle.current.applyUIKitAppearance()   // 導覽列、分段選擇器換色
             }
-            .onChange(of: autoExportIntervalRaw) { _, _ in
-                CSVExportService.runAutoExportIfNeeded(in: modelContext)
+            .alert("清除所有資料？", isPresented: $showWipeConfirm) {
+                Button("全部清除", role: .destructive) { wipeAllData() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("交易、帳戶、分類和預算會刪除並回到預設值，無法復原。備份檔會保留。")
             }
 
             // MARK: - 匯入：選檔（預設開在 LinGo 備份資料夾）→ 確認 → 寫入
@@ -525,18 +477,10 @@ struct SettingsTab: View {
 
             // MARK: - 彈窗
 
-            .sheet(isPresented: $showAddAccountSheet) {
-                AddAccountSheet { name, type, balance in
-                    addAccount(name: name, type: type, balance: balance)
-                }
-            }
             .sheet(isPresented: $showBudgetSettingSheet) {
                 BudgetSheet(initialAmount: Int(budgets.first?.totalAmount ?? 10000)) { amount in
                     updateBudget(amount: amount)
                 }
-            }
-            .sheet(item: $editingAccount) { account in
-                EditAccountSheet(account: account)
             }
         }
         .tint(Color.appTextStriking)   // 蓋掉從 TabView 繼承的 appCard tint
@@ -563,22 +507,6 @@ struct SettingsTab: View {
         }
     }
 
-    // MARK: - 新增帳戶
-
-    private func addAccount(name: String, type: AccountType, balance: Double) {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
-
-        let newAccount = Account(name: trimmedName, type: type, balance: balance)
-        modelContext.insert(newAccount)
-
-        do {
-            try modelContext.save()
-        } catch {
-            print("新增帳戶失敗: \(error.localizedDescription)")
-        }
-    }
-
     // MARK: - 更新預算
 
     private func updateBudget(amount: Double) {
@@ -595,32 +523,23 @@ struct SettingsTab: View {
         }
     }
 
-    // MARK: - 帳戶圖示
+    // MARK: - 清除所有資料
 
-    private func getAccountIcon(_ type: AccountType) -> String {
-        switch type {
-        case .cash:         return "bitcoinsign.circle"
-        case .bank:         return "building.columns.fill"
-        case .creditCard: return "creditcard.fill"
-        case .debitCard:  return "creditcard"
-        case .eWallet:      return "iphone.smartcard"
-        case .investment: return "chart.line.uptrend.xyaxis"
-        }
-    }
-
-    // MARK: - 刪除帳戶
-
-    private func deleteAccount(offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(accounts[index])
-        }
+    private func wipeAllData() {
         do {
+            // 逐筆刪除，畫面上的查詢才會即時更新
+            try modelContext.fetch(FetchDescriptor<Transaction>()).forEach(modelContext.delete)
+            try modelContext.fetch(FetchDescriptor<Account>()).forEach(modelContext.delete)
+            try modelContext.fetch(FetchDescriptor<Category>()).forEach(modelContext.delete)
+            try modelContext.fetch(FetchDescriptor<Budget>()).forEach(modelContext.delete)
             try modelContext.save()
+            MainTabs.preloadDefaultData(in: modelContext)
+            alertMessage = "已清除所有資料。"
         } catch {
-            print("刪除帳戶失敗: \(error.localizedDescription)")
+            modelContext.rollback()
+            alertMessage = "清除失敗：\(error.localizedDescription)"
         }
     }
-
 
     // MARK: - 動作驗證（依 Face ID 安全鎖狀態）
 
@@ -717,7 +636,7 @@ struct SettingsTab: View {
 
             var message = "已匯入 \(result.imported) 筆交易。"
             if !result.createdAccounts.isEmpty {
-                message += "\n新建帳戶（類型預設為現金，餘額 0，可在上方帳戶列表修改）：\(result.createdAccounts.joined(separator: "、"))"
+                message += "\n新建帳戶（類型預設為現金，餘額 0，可到「帳戶」修改）：\(result.createdAccounts.joined(separator: "、"))"
             }
             if !result.createdCategories.isEmpty {
                 message += "\n新建分類：\(result.createdCategories.joined(separator: "、"))"

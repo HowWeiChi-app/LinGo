@@ -199,6 +199,7 @@ enum AppFontStyle: String, CaseIterable, Identifiable {
     func applyUIKitAppearance() {
         // 導覽列
         let nav = UINavigationBar.appearance()
+        nav.tintColor = UIColor(Color.appTextStriking)
         nav.titleTextAttributes = [
             .font: uiFont(textStyle: .headline, size: 17, weight: .semibold)
         ]
@@ -208,6 +209,8 @@ enum AppFontStyle: String, CaseIterable, Identifiable {
 
         // 分段選擇器（setTitleTextAttributes 會整組取代，所以顏色也要一起設）
         let segmented = UISegmentedControl.appearance()
+        segmented.selectedSegmentTintColor = UIColor(Color.appCard)
+        segmented.backgroundColor = UIColor(Color.appBackground)
         segmented.setTitleTextAttributes(segmentedAttributes(selected: true), for: .selected)
         segmented.setTitleTextAttributes(segmentedAttributes(selected: false), for: .normal)
 
@@ -238,9 +241,12 @@ enum AppFontStyle: String, CaseIterable, Identifiable {
                     item.setTitleTextAttributes(tabAttrs, for: .selected)
                 }
             } else if let segmented = view as? UISegmentedControl {
+                segmented.selectedSegmentTintColor = UIColor(Color.appCard)
+                segmented.backgroundColor = UIColor(Color.appBackground)
                 segmented.setTitleTextAttributes(selectedSeg, for: .selected)
                 segmented.setTitleTextAttributes(normalSeg, for: .normal)
             } else if let navBar = view as? UINavigationBar {
+                navBar.tintColor = UIColor(Color.appTextStriking)
                 navBar.titleTextAttributes = [.font: titleFont]
                 navBar.largeTitleTextAttributes = [.font: largeTitleFont]
             }

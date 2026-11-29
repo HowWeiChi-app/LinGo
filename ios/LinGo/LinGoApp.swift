@@ -5,11 +5,7 @@ import SwiftData
 struct LinGoApp: App {
 
     init() {
-        UISegmentedControl.appearance().selectedSegmentTintColor = UIColor(Color.appCard)
-        UISegmentedControl.appearance().backgroundColor = UIColor(Color.appBackground)
-        UINavigationBar.appearance().tintColor = UIColor(Color.appTextStriking)
-
-        // 導覽列 / 分段選擇器 / 分頁列字體（依使用者選擇）
+        // 導覽列 / 分段選擇器 / 分頁列的字體與顏色（依使用者選擇）
         AppFontStyle.current.applyUIKitAppearance()
 
         // 冷啟動時，若手札體 / 宋體還沒就緒就向系統啟用，完成後自動重新套用
@@ -65,6 +61,8 @@ private struct AppRootView: View {
 
         // 冷啟動：若已啟用鎖且未解鎖，立刻遮住並驗證
         .onAppear {
+            AppearanceMode.apply()
+            Reminders.sync()
             if security.isBiometricLockEnabled && !security.isUnlocked {
                 LockOverlayManager.shared.show()
                 security.authenticateUser()
@@ -79,6 +77,7 @@ private struct AppRootView: View {
             case .active:
                 // 字體若還沒就緒（例如剛下載完），回到前景再確認一次
                 AppFontStyle.prepareOnLaunch()
+                Reminders.sync()
 
                 if security.isBiometricLockEnabled && !security.isUnlocked {
                     LockOverlayManager.shared.show()
@@ -92,6 +91,7 @@ private struct AppRootView: View {
                 }
 
             case .background:
+                Reminders.sync()
                 if security.isBiometricLockEnabled {
                     security.lock()
                     LockOverlayManager.shared.show()   // 背景也遮住 → App 切換器不外洩
@@ -136,6 +136,11 @@ struct MainTabs: View {
 
     @State private var selectedTab: Tabs = .summary
 
+    // 分頁列只放圖示、不放文字（比照捲字 JuanGo）；名稱仍會由 VoiceOver 唸出
+    private func tabIcon(_ title: String, _ symbol: String) -> some View {
+        Image(systemName: symbol).accessibilityLabel(title)
+    }
+
     // MARK: - 預設分類種子
 
     private static let expenseCategorySeed: [(name: String, icon: String, hex: String)] = [
@@ -164,44 +169,37 @@ struct MainTabs: View {
             Color.appBackground
                 .ignoresSafeArea()
 
-            TabView(selection: $selectedTab) {
+            // 切換分頁時舊畫面淡出、新畫面淡入
+            TabView(selection: Binding(get: { selectedTab }, set: { new in
+                if new != selectedTab { TabCrossfade.run() }
+                selectedTab = new
+            })) {
 
-                Tab("摘要", systemImage: "text.line.2.summary", value: .summary) {
-                    SummaryTab()
-                }
+                // 各分頁內容維持原本的 appCard tint；外層的 tint 只用在分頁列選取色
+                Tab(value: Tabs.summary) {
+                    SummaryTab().tint(Color.appCard)
+                } label: { tabIcon("摘要", "house.fill") }
 
-                Tab("帳本", systemImage: "creditcard.and.numbers", value: .ledger) {
-                    LedgerTab()
-                }
+                Tab(value: Tabs.ledger) {
+                    LedgerTab().tint(Color.appCard)
+                } label: { tabIcon("帳本", "book.closed.fill") }
 
-                Tab(value: .add) {
-                    RecordTab()
-                } label: {
-                    Label {
-                        Text("記帳")
-                    } icon: {
-                        Image(systemName: "plus.circle")
-                    }
-                }
+                Tab(value: Tabs.add) {
+                    RecordTab().tint(Color.appCard)
+                } label: { tabIcon("記帳", "plus.circle.fill") }
 
-                Tab(value: .analytics) {
-                    AnalyticsTab()
-                } label: {
-                    Label {
-                        Text("分析")
-                    } icon: {
-                        Image(systemName: "chart.bar")
-                            .environment(\.symbolVariants, .none)
-                    }
-                }
+                Tab(value: Tabs.analytics) {
+                    AnalyticsTab().tint(Color.appCard)
+                } label: { tabIcon("分析", "chart.bar.fill") }
 
-                Tab("設定", systemImage: "gear", value: .settings) {
-                    SettingsTab()
-                }
+                Tab(value: Tabs.settings) {
+                    SettingsTab().tint(Color.appCard)
+                } label: { tabIcon("設定", "gearshape.fill") }
             }
-            .tint(Color.appCard)
+            .tint(Color.appTextStriking)
+            .tabBarMinimizeBehavior(.never)   // 分頁列固定顯示完整大小
             .onAppear {
-                preloadDefaultDataIfNeeded()
+                Self.preloadDefaultData(in: modelContext)
                 RecurringService.processDueTransactions(in: modelContext)
                 try? CSVExportService.ensureFolder()                       // 讓「檔案」App 看得到資料夾
                 CSVExportService.runAutoExportIfNeeded(in: modelContext)   // 自動匯出
@@ -217,7 +215,7 @@ struct MainTabs: View {
 
     // MARK: - 預載預設資料
 
-    private func preloadDefaultDataIfNeeded() {
+    static func preloadDefaultData(in modelContext: ModelContext) {
         // 帳戶：僅在完全沒有帳戶時建立
         if let existingAccounts = try? modelContext.fetch(FetchDescriptor<Account>()),
            existingAccounts.isEmpty {
@@ -226,13 +224,13 @@ struct MainTabs: View {
         }
 
         // 分類：補齊缺少的預設分類（不受帳戶影響，既有資料庫也會補）
-        seedMissingCategories()
+        seedMissingCategories(in: modelContext)
 
         try? modelContext.save()
     }
 
     /// 逐一檢查預設分類，缺哪個就補哪個（以「名稱 + 收支別」判斷是否已存在）
-    private func seedMissingCategories() {
+    private static func seedMissingCategories(in modelContext: ModelContext) {
         let existing = (try? modelContext.fetch(FetchDescriptor<Category>())) ?? []
 
         func exists(_ name: String, isExpense: Bool) -> Bool {
@@ -243,7 +241,7 @@ struct MainTabs: View {
         }
 
         var expenseOrder = nextOrder(isExpense: true)
-        for c in Self.expenseCategorySeed where !exists(c.name, isExpense: true) {
+        for c in expenseCategorySeed where !exists(c.name, isExpense: true) {
             let cat = Category(name: c.name, iconName: c.icon, hexColor: c.hex, isExpense: true)
             cat.order = expenseOrder
             expenseOrder += 1
@@ -251,7 +249,7 @@ struct MainTabs: View {
         }
 
         var incomeOrder = nextOrder(isExpense: false)
-        for c in Self.incomeCategorySeed where !exists(c.name, isExpense: false) {
+        for c in incomeCategorySeed where !exists(c.name, isExpense: false) {
             let cat = Category(name: c.name, iconName: c.icon, hexColor: c.hex, isExpense: false)
             cat.order = incomeOrder
             incomeOrder += 1

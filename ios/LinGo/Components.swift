@@ -496,3 +496,34 @@ extension Double {
         truncatingRemainder(dividingBy: 1) == 0 ? String(Int(self)) : String(self)
     }
 }
+
+// MARK: - 切換分頁的淡入淡出（比照捲字 JuanGo）
+
+/// 離開中分頁的畫面截圖壓在分頁列下方，在新分頁上淡出；分頁列本身不淡。
+@MainActor enum TabCrossfade {
+    static func run() {
+        // 找裝著分頁的那個視窗，不看哪個是 keyWindow（鎖定遮罩是另一個視窗）
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        // 走到這裡時 UIKit 已經選到新分頁，但畫面還沒更新：
+        // 要抓整個分頁容器「目前顯示的樣子」，抓分頁本身只會抓到還沒畫好的新分頁
+        guard let tabs = windows.lazy.compactMap({ find($0.rootViewController) }).first,
+              let picture = tabs.view.snapshotView(afterScreenUpdates: false) else { return }
+        picture.isUserInteractionEnabled = false
+        picture.frame = tabs.view.bounds
+        if let bar = tabs.view.subviews.first(where: { tabs.tabBar.isDescendant(of: $0) }) {
+            tabs.view.insertSubview(picture, belowSubview: bar)
+        } else {
+            tabs.view.addSubview(picture)
+        }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            picture.alpha = 0
+        } completion: { _ in picture.removeFromSuperview() }
+    }
+
+    private static func find(_ vc: UIViewController?) -> UITabBarController? {
+        guard let vc else { return nil }
+        if let t = vc as? UITabBarController { return t }
+        for c in vc.children { if let t = find(c) { return t } }
+        return nil
+    }
+}

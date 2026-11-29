@@ -89,6 +89,7 @@ final class LockOverlayManager {
 
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert + 1          // 高於 sheet / alert
+        w.overrideUserInterfaceStyle = AppearanceMode.current.style
         w.rootViewController = controller
         w.makeKeyAndVisible()
         window = w

@@ -125,25 +125,19 @@ struct UpdateSection: View {
     var body: some View {
         Section {
             if let expiry = AppUpdate.signatureExpiry {
-                HStack {
-                    Text("簽名到期")
-                        .foregroundStyle(Color.appTextBody)
-                    Spacer()
-                    Text("\(expiry.formatted(date: .abbreviated, time: .omitted))（還剩 \(max(AppUpdate.daysLeft ?? 0, 0)) 天）")
-                        .foregroundStyle(Color.appTextBody.opacity(0.7))
-                }
+                SettingsInfoRow(
+                    title: "簽名到期",
+                    value: "\(expiry.formatted(date: .abbreviated, time: .omitted))，剩 \(max(AppUpdate.daysLeft ?? 0, 0)) 天"
+                )
             }
 
-            Button {
+            Button(buttonTitle) {
                 Task { await AppUpdate.installLatest() }
-            } label: {
-                Label(buttonTitle, systemImage: "arrow.down.app")
-                    .foregroundStyle(Color.appTextStrikingF)
             }
         } header: {
             Text("更新")
         } footer: {
-            Text("會交給 SideInstaller 重新安裝最新版，順便刷新簽名。")
+            Text("由 SideInstaller 重新安裝最新版。")
                 .appFont(.footnote)
         }
         .listRowBackground(Color.appCard)

@@ -170,6 +170,7 @@ struct AddExpenseIntent: AppIntent {
         context.insert(tx)
         tx.applyBalanceEffect()
         try context.save()
+        await Reminders.recordedToday()
 
         let categoryName = matchedCategory?.name ?? "未分類"
         return .result(dialog: "已從「\(payAccount.name)」記一筆 \(categoryName) 支出 \(Int(amount)) 元。")
