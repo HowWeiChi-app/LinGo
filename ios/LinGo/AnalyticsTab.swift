@@ -9,9 +9,20 @@ struct CategoryReportItem: Identifiable {
     var id: String { categoryName }
     let categoryName: String
     let iconName: String
-    let hexColor: String
     let totalAmount: Double
     let percentage: Double
+}
+
+// MARK: - 分類配色
+
+/// 分類佔比的配色，不用分類自己的顏色：金額最高的用主題主色，其餘是固定的莫蘭迪色。
+private func categoryTint(rank: Int, count: Int) -> Color {
+    let tints = [ThemeStore.shared.theme.swatchAccent] + [
+        "#D39A6A", "#7F9583", "#6F819B", "#C47F78", "#94789A", "#B5A47A", "#F1E4DD"
+    ].map { Color(hex: $0) }
+    // 超過 8 類就循環；最後一塊會接回第一塊，避免兩塊同色相鄰
+    let wraps = rank > 0 && rank == count - 1 && rank % tints.count == 0
+    return tints[wraps ? 3 : rank % tints.count]
 }
 
 // MARK: - 分類圓餅圖
@@ -48,7 +59,12 @@ private struct CategoryPieChart: View {
                             endFraction: end,
                             progress: progress
                         )
-                        .fill(Color(hex: items[index].hexColor))
+                        .fill(categoryTint(rank: index, count: items.count))
+                        .overlay(
+                            // 色塊之間用卡片色細線隔開
+                            CategoryPieSlice(startFraction: start, endFraction: end, progress: progress)
+                                .stroke(Color.appCard, lineWidth: 2)
+                        )
                         .opacity(selectedItemID == nil || selectedItemID == items[index].id ? 1 : 0.35)
                         .contentShape(CategoryPieSlice(
                             startFraction: start,
@@ -79,7 +95,9 @@ private struct CategoryPieChart: View {
             Group {
                 if let item = selectedItem {
                     HStack(spacing: 8) {
-                        Circle().fill(Color(hex: item.hexColor)).frame(width: 10, height: 10)
+                        Circle()
+                            .fill(categoryTint(rank: items.firstIndex { $0.id == item.id } ?? 0, count: items.count))
+                            .frame(width: 10, height: 10)
                         Text(item.categoryName).appFont(.subheadline).foregroundStyle(Color.appTextTitle)
                         Spacer()
                         Text("$\(Int(item.totalAmount)) · \(item.percentage, specifier: "%.1f")%")
@@ -280,17 +298,15 @@ struct AnalyticsTab: View {
         let totalExpense = expenseTransactions.reduce(0) { $0 + $1.amount }
         guard totalExpense > 0 else { return [] }
  
-        var grouped: [String: (iconName: String, hexColor: String, amount: Double)] = [:]
+        var grouped: [String: (iconName: String, amount: Double)] = [:]
  
         for transaction in expenseTransactions {
             let categoryName = transaction.category?.name ?? "未分類"
             let iconName = transaction.category?.iconName ?? "questionmark.circle"
-            let hexColor = transaction.category?.hexColor ?? "#999999"
  
             let old = grouped[categoryName]
             grouped[categoryName] = (
                 iconName: iconName,
-                hexColor: hexColor,
                 amount: (old?.amount ?? 0) + transaction.amount
             )
         }
@@ -299,7 +315,6 @@ struct AnalyticsTab: View {
             CategoryReportItem(
                 categoryName: name,
                 iconName: value.iconName,
-                hexColor: value.hexColor,
                 totalAmount: value.amount,
                 percentage: (value.amount / totalExpense) * 100
             )
@@ -447,7 +462,8 @@ struct AnalyticsTab: View {
                             // 修正：結合 categoryReportData 項目本身的 id 與 periodAnimationKey 作為複合重置鍵，
                             // 確保切換時間段時，排行榜每一列都能強制重置進場狀態並順暢重新播放動畫。
                             SectionAnimationTrigger(resetKey: AnyHashable("\(periodAnimationKey)-\(item.id)"), index: index + 1) { isActive, session in
-                                rankingRow(item, isActive: isActive, animationSession: session)
+                                rankingRow(item, tint: categoryTint(rank: index, count: categoryReportData.count),
+                                           isActive: isActive, animationSession: session)
                                     .sectionFade(key: periodAnimationKey)
                             }
                             .listRowBackground(Color.appCard)
@@ -622,15 +638,15 @@ struct AnalyticsTab: View {
  
     // MARK: - 排行榜單列
  
-    private func rankingRow(_ item: CategoryReportItem, isActive: Bool, animationSession: Int) -> some View {
+    private func rankingRow(_ item: CategoryReportItem, tint: Color, isActive: Bool, animationSession: Int) -> some View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(Color(hex: item.hexColor).opacity(0.2))
+                    .fill(tint.opacity(0.2))
                     .frame(width: 36, height: 36)
  
                 Image(systemName: item.iconName)
-                    .foregroundStyle(Color(hex: item.hexColor))
+                    .foregroundStyle(tint.mix(with: .appTextTitle, by: 0.45))
             }
  
             VStack(alignment: .leading, spacing: 7) {
@@ -651,7 +667,7 @@ struct AnalyticsTab: View {
                 GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
                     GrowBar(
                         value: min(max(item.percentage / 100, 0), 1) * $0,
-                        tint: Color(hex: item.hexColor)
+                        tint: tint
                     )
                 }
                 .frame(height: 6)
