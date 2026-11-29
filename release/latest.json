@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "build": 1,
-  "notes": "・新增 App 內更新和簽名到期提醒",
+  "build": 2,
+  "notes": "・新增每日記帳提醒、主題色和淺色／深色外觀\n・可以用 Email 登入帳號、查看 Pro 方案（商店尚未開通）\n・整理首頁和設定頁\n・分類佔比換新配色",
   "ipa": "https://github.com/HowWeiChi-app/LinGo/releases/download/v0.1.0/LinGo-0.1.0.ipa"
 }
