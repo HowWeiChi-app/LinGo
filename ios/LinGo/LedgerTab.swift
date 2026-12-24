@@ -128,12 +128,13 @@ struct LedgerTab: View {
         }
     }
 
-    /// 刪除後列還會多畫一次，讀已刪除的資料會閃退
-    @ViewBuilder private func row(_ tx: Transaction) -> some View {
-        if !tx.isDeleted, tx.modelContext != nil {
-            TransactionRow(transaction: tx, detail: "\(tx.fromAccount?.name ?? "未知帳戶")・"
-                           + tx.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .zh)))
-        }
+    private func row(_ tx: Transaction) -> some View {
+        TransactionRow(transaction: tx, detail: detail(tx))
+    }
+
+    private func detail(_ tx: Transaction) -> String {
+        guard !tx.isDeleted, tx.modelContext != nil else { return "" }
+        return "\(tx.fromAccount?.name ?? "未知帳戶")・" + tx.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .zh))
     }
 
     private func dayLabel(_ d: Date) -> String {

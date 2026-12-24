@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 // MARK: - 期間切換器（月 / 週 / 年）
 struct PeriodSwitcher: View {
@@ -352,6 +353,11 @@ struct TransactionRow: View {
     private var isTransfer: Bool { transaction.type == .transfer }
 
     var body: some View {
+        // 刪除後列還會多畫一次，讀已刪除的資料會閃退
+        if !transaction.isDeleted, transaction.modelContext != nil { content }
+    }
+
+    private var content: some View {
         HStack(spacing: 14) {
             LIcon(isTransfer ? "arrow.left.arrow.right" : transaction.category?.iconName ?? "questionmark.circle")
                 .foregroundStyle(Color.themeAccent).frame(width: 28)
