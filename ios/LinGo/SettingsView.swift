@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var showWipeConfirm = false
     @State private var showReplayConfirm = false
     @State private var showAutoBackup = false
+    @State private var backupOpened = false
     /// 在這個視窗裡改過外觀（見 `AppSettings.sheetScheme`）
     @State private var schemeChanged = false
 
@@ -233,9 +234,9 @@ struct SettingsView: View {
             }
             .navigationDestination(isPresented: $showAutoBackup) { AutoBackupSettings() }
             .task {   // 等設定頁滑上來再進去，使用者才看得出這一頁在設定裡
-                guard openBackup else { return }
+                guard openBackup, !backupOpened else { return }   // 從那一頁返回時會再跑一次，不能又推進去
                 try? await Task.sleep(for: .milliseconds(500))
-                if !Task.isCancelled { showAutoBackup = true }
+                if !Task.isCancelled { backupOpened = true; showAutoBackup = true }
             }
             .appAlert("重做初始設定？", isPresented: $showReplayConfirm) {
                 Button("開始") { settings.welcomed = true; settings.onboarded = false; dismiss() }
