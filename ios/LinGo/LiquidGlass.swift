@@ -582,7 +582,10 @@ private struct AboveNavigationBar<Content: View>: UIViewRepresentable {
     func makeUIView(context: Context) -> Anchor { Anchor() }
 
     func updateUIView(_ anchor: Anchor, context: Context) {
-        anchor.render = { navTop in AnyView(content(navTop).environment(\.self, context.environment)) }
+        // 深淺色看畫面目前的：分頁在背景時這裡不會更新，切回來會停在舊的顏色（捲字也是這段，尚未修）
+        anchor.render = { navTop, scheme in
+            AnyView(content(navTop).environment(\.colorScheme, scheme).environment(\.self, context.environment))
+        }
         anchor.overlay.hit = hit
         anchor.refresh()
     }
@@ -593,7 +596,7 @@ private struct AboveNavigationBar<Content: View>: UIViewRepresentable {
     final class Anchor: UIView {
         let host = UIHostingController(rootView: AnyView(EmptyView()))
         let overlay = Overlay()
-        var render: (CGFloat) -> AnyView = { _ in AnyView(EmptyView()) }
+        var render: (CGFloat, ColorScheme) -> AnyView = { _, _ in AnyView(EmptyView()) }
 
         private var link: CADisplayLink?
         private var lastTop: CGFloat = -1
@@ -606,10 +609,17 @@ private struct AboveNavigationBar<Content: View>: UIViewRepresentable {
             return barY > 0 ? barY : nav.view.safeAreaInsets.top
         }
 
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Anchor, _: UITraitCollection) in view.refresh() }
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
         func refresh() {
             let t = navTop
             lastTop = t
-            host.rootView = render(t)
+            host.rootView = render(t, traitCollection.userInterfaceStyle == .dark ? .dark : .light)
         }
 
         override func didMoveToWindow() {
