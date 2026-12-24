@@ -89,7 +89,7 @@ private struct CategoryPieChart: View {
                         Text(selectedItem == nil ? "總支出" : selectedItem!.categoryName)
                             .font(.app(.caption, .semibold))
                             .foregroundStyle(.textSecondary)
-                        Text("$\(Int(selectedItem?.totalAmount ?? total))")
+                        Text("$\(Int(selectedItem?.totalAmount ?? total).formatted())")
                             .font(.app(size: 28, .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.5)
                     }
@@ -109,11 +109,11 @@ private struct CategoryPieChart: View {
                             .frame(width: 10, height: 10)
                         Text(item.categoryName).font(.app(.subheadline, .semibold)).foregroundStyle(.primary)
                         Spacer()
-                        Text("$\(Int(item.totalAmount))・\(item.percentage, specifier: "%.1f")%")
+                        Text("$\(Int(item.totalAmount).formatted())・\(item.percentage, specifier: "%.1f")%")
                             .font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
                     }
                 } else {
-                    Text("點擊色塊查看分類、消費金額與佔比")
+                    Text("點選色塊可查看分類、金額與佔比")
                         .font(.app(.caption)).foregroundStyle(.textSecondary)
                 }
             }
@@ -164,75 +164,41 @@ private struct CategoryPieSlice: Shape {
 
 // MARK: - 收支趨勢長條圖
 
-private struct AnimatedTrendBarChart: View {
-    let labels: [String]
+/// 同捲字「每週報告」的長條：數字在上、期間在下，最高的一根顏色最深
+private struct TrendBars: View {
     let items: [MonthlyTrendItem]
-    let maximum: Double
     let progress: Double
 
-    private func amount(for label: String, type: String) -> Double {
-        items.first(where: { $0.monthLabel == label && $0.type == type })?.amount ?? 0
-    }
-
     var body: some View {
-        GeometryReader { geometry in
-            let axisWidth: CGFloat = 38
-            let labelHeight: CGFloat = 22
-            let plotHeight = max(0, geometry.size.height - labelHeight)
-
-            HStack(alignment: .top, spacing: 7) {
-                VStack(alignment: .trailing) {
-                    Text(maximum.formatted(.number.notation(.compactName)))
-                    Spacer()
-                    Text((maximum / 2).formatted(.number.notation(.compactName)))
-                    Spacer()
-                    Text("0")
+        let top = max(1, items.map(\.amount).max() ?? 1)
+        HStack(alignment: .bottom, spacing: items.count > 7 ? 4 : 8) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                let share = CGFloat(item.amount / top)
+                VStack(spacing: 6) {
+                    Text(short(item.amount))
+                        .font(.app(.caption, .bold)).monospacedDigit().foregroundStyle(item.amount > 0 ? Color.primary : .textTertiary)
+                        .lineLimit(1).minimumScaleFactor(items.count > 7 ? 0.5 : 0.8)
+                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                        .fill(item.amount > 0 ? Color.themeAccent.opacity(item.amount == top ? 1 : 0.55) : Color.secondary.opacity(0.18))
+                        .frame(height: 6 + 74 * share * progress)
+                    Text(items.count > 7 ? item.monthLabel.replacingOccurrences(of: "月", with: "") : item.monthLabel).font(.app(.caption2, .bold)).foregroundStyle(.textSecondary)
+                        .lineLimit(1).minimumScaleFactor(items.count > 7 ? 0.5 : 0.8)
                 }
-                .font(.app(.caption2)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: axisWidth, height: plotHeight)
-
-                ZStack(alignment: .top) {   // 格線對齊左邊的刻度
-                    VStack(spacing: 0) {
-                        Divider()
-                        Spacer()
-                        Divider()
-                        Spacer()
-                        Divider()
-                    }
-                    .frame(height: plotHeight)
-
-                    HStack(alignment: .bottom, spacing: 6) {
-                        ForEach(labels, id: \.self) { label in
-                            VStack(spacing: 0) {
-                                HStack(alignment: .bottom, spacing: 3) {
-                                    bar(amount(for: label, type: "收入"), color: .themeAccent, plotHeight: plotHeight)
-                                    bar(amount(for: label, type: "支出"), color: .themeAccent.opacity(0.4), plotHeight: plotHeight)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: plotHeight, alignment: .bottom)
-
-                                Text(label)
-                                    .font(.app(.caption2, .bold)).foregroundStyle(.textSecondary)
-                                    .lineLimit(1).minimumScaleFactor(0.6)
-                                    .frame(height: labelHeight)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                }
+                .padding(.top, 74 - 74 * share * progress)   // 整欄固定一樣高，切換時卡片不會忽高忽低
                 .frame(maxWidth: .infinity)
-                .frame(height: geometry.size.height, alignment: .bottom)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(item.monthLabel)，\(item.type) $\(Int(item.amount).formatted())")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)   // 高度被壓到時，字會跟著縮小
     }
 
-    private func bar(_ amount: Double, color: Color, plotHeight: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(color)
-            .frame(maxWidth: 12)
-            .frame(height: plotHeight * CGFloat(amount / maximum) * progress)
+    /// 一萬以上寫成「1.2萬」，長條上才放得下
+    private func short(_ n: Double) -> String {
+        n < 10_000 ? Int(n).formatted() : n.formatted(.number.notation(.compactName).locale(.zh))
     }
 }
- 
+
 struct MonthlyTrendItem: Identifiable {
     let id = UUID()
     let monthLabel: String
@@ -258,6 +224,7 @@ struct AnalyticsTab: View {
  
     @State private var selectedTimeRange = "本月"
     @State private var anchorDate = Date()
+    @State private var trendType: TransactionType = .expense
  
     private let timeRanges = ["本週", "本月", "年度"]
  
@@ -315,7 +282,7 @@ struct AnalyticsTab: View {
                 percentage: (value.amount / totalExpense) * 100
             )
         }
-        .sorted { $0.totalAmount > $1.totalAmount }
+        .sorted { $0.totalAmount != $1.totalAmount ? $0.totalAmount > $1.totalAmount : $0.categoryName < $1.categoryName }   // 金額一樣時順序固定
     }
  
  
@@ -366,21 +333,6 @@ struct AnalyticsTab: View {
         trendData.contains { $0.amount > 0 }
     }
     
-    private var trendLabels: [String] {
-        var seen = Set<String>()
-        var ordered: [String] = []
-        for item in trendData where !seen.contains(item.monthLabel) {
-            seen.insert(item.monthLabel)
-            ordered.append(item.monthLabel)
-        }
-        return ordered
-    }
-
-    private var trendYDomainMax: Double {
-        let maximum = trendData.map(\.amount).max() ?? 0
-        return max(1, maximum * 1.1)
-    }
- 
     // MARK: - 區間支出
  
     private var periodExpense: Double {
@@ -473,24 +425,38 @@ struct AnalyticsTab: View {
         if !hasTrendData {
             EmptyState("目前沒有足夠的收支資料", icon: "chart.bar.xaxis")
         } else {
-            VStack(spacing: 16) {
+            let income = total(.income), expense = total(.expense)
+            VStack(alignment: .leading, spacing: 16) {
+                OutlinedSegmentedPicker(selection: $trendType.animation(.easeOut(duration: 0.25)),
+                                        options: [(.expense, "支出"), (.income, "收入")])
                 GrowIn(trigger: AnyHashable(periodAnimationKey)) { progress in
-                    AnimatedTrendBarChart(labels: trendLabels, items: trendData, maximum: trendYDomainMax, progress: progress)
-                        .frame(height: 240)
+                    TrendBars(items: trendData.filter { $0.type == trendType.rawValue }, progress: progress)
                 }
-                HStack(spacing: 20) {
-                    legendItem("收入", .themeAccent)
-                    legendItem("支出", .themeAccent.opacity(0.4))
+                HStack(alignment: .top, spacing: 8) {
+                    number(Int(income).formatted(), "收入")
+                    number(Int(expense).formatted(), "支出")
+                    number((Int(income) - Int(expense)).formatted(), "結餘")
+                    number("\(activeDays) 天", "有記帳")
                 }
             }
         }
     }
 
-    private func legendItem(_ title: String, _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(title).font(.app(.caption, .semibold)).foregroundStyle(.textSecondary)
+    private func total(_ type: TransactionType) -> Double {
+        filteredTransactions.filter { $0.type == type }.reduce(0) { $0 + $1.amount }
+    }
+
+    private var activeDays: Int {
+        Set(filteredTransactions.map { Calendar.current.startOfDay(for: $0.date) }).count
+    }
+
+    private func number(_ n: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(n).font(.app(.title3, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.app(.caption, .semibold)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 預算監控內容
@@ -502,7 +468,7 @@ struct AnalyticsTab: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(Int(percent * 100))%").font(.app(size: 40, .bold)).monospacedDigit()
-                Text("支出 $\(Int(spent))・預算 $\(Int(budget))")
+                Text("支出 $\(Int(spent).formatted())・預算 $\(Int(budget).formatted())")
                     .font(.app(.subheadline)).foregroundStyle(.textSecondary).monospacedDigit()
             }
             GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
@@ -534,7 +500,7 @@ struct AnalyticsTab: View {
                 HStack {
                     Text(item.categoryName).font(.app(.subheadline, .semibold))
                     Spacer()
-                    Text("$\(Int(item.totalAmount))").font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
+                    Text("$\(Int(item.totalAmount).formatted())").font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
                 }
                 GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
                     GrowBar(value: min(max(item.percentage / 100, 0), 1) * $0, tint: tint)

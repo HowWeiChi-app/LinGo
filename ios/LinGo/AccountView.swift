@@ -78,7 +78,7 @@ struct CloudAccountView: View {
             }
         }
         if let sentTo {
-            SectionBox(header: "輸入驗證碼", footer: "已寄到 \(sentTo)。沒收到請查看垃圾郵件。") {
+            SectionBox(header: "輸入驗證碼", footer: "已寄至 \(sentTo)。若未收到，請查看垃圾郵件，或確認信箱容量是否已滿。") {
                 VStack(spacing: 0) {
                     CodeBoxes(code: $code)
                         .onChange(of: code) { _, value in if value.count == 6 { Task { await verify() } } }
@@ -87,10 +87,10 @@ struct CloudAccountView: View {
                     SettingsButton(verifying ? "登入中…" : "登入") { Task { await verify() } }
                         .disabled(verifying || code.count != 6)
                     Divider()
-                    SettingsButton("重新寄驗證碼") { Task { await sendCode() } }
+                    SettingsButton("重新寄送驗證碼") { Task { await sendCode() } }
                         .disabled(sending)
                     Divider()
-                    SettingsButton("換一個 Email") {
+                    SettingsButton("使用其他 Email") {
                         self.sentTo = nil
                         code = ""
                     }
@@ -120,6 +120,7 @@ struct CloudAccountView: View {
             self.sentTo = nil
             code = ""
             email = ""
+            message = "已登入 \(cloud.session?.email ?? "")"
         } catch {
             code = ""
             message = error.localizedDescription

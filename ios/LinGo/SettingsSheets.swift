@@ -52,6 +52,7 @@ struct AddAccountSheet: View {
                 dismiss()
             }], back: false)
         }
+        .presentationDetents([.medium]).calmSheet()
     }
 }
 
@@ -137,6 +138,7 @@ struct BudgetSheet: View {
                 dismiss()
             }], back: false)
         }
+        .presentationDetents([.medium]).calmSheet()
     }
 }
 
@@ -194,5 +196,6 @@ struct EditAccountSheet: View {
                 dismiss()
             }], back: false)
         }
+        .presentationDetents([.medium]).calmSheet()
     }
 }

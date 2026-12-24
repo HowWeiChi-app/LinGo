@@ -4,7 +4,6 @@ import SwiftData
 // MARK: - 主視圖：帳本歷史與篩選
 
 struct LedgerTab: View {
-    @Environment(\.modelContext) private var modelContext
     @State private var editingTransaction: Transaction?
 
     @Query(sort: \Transaction.date, order: .reverse)
@@ -47,10 +46,13 @@ struct LedgerTab: View {
     // MARK: 篩選後的交易資料
 
     var filteredTransactions: [Transaction] {
-        allTransactions.filter { transaction in
-            let matchSearch =
-                searchText.isEmpty ||
-                transaction.note.localizedCaseInsensitiveContains(searchText)
+        // 打的每個詞都要出現，順序不拘；店名和備註都找
+        let parts = searchText.split(separator: " ").map(String.init)
+        return allTransactions.filter { transaction in
+            let matchSearch = parts.allSatisfy { p in
+                transaction.note.localizedCaseInsensitiveContains(p)
+                    || transaction.tags.contains { $0.localizedCaseInsensitiveContains(p) }
+            }
 
             let matchType     = selectedType.map     { transaction.type == $0 }     ?? true
             let matchCategory = selectedCategory.map { transaction.category == $0 } ?? true
@@ -81,7 +83,7 @@ struct LedgerTab: View {
                     if groups.isEmpty {
                         if allTransactions.isEmpty {
                             EmptyState("尚無交易", icon: "tray", message: "請至「記帳」新增第一筆。").padding(.vertical, 40)
-                        } else {
+                        } else if searchText.isEmpty {
                             EmptyState("沒有符合篩選條件的交易", icon: "magnifyingglass").padding(.vertical, 40)
                         }
                     }
@@ -90,9 +92,7 @@ struct LedgerTab: View {
                             LazyVStack(spacing: 0) {
                                 ForEach(Array(group.items.enumerated()), id: \.element.persistentModelID) { i, tx in
                                     if i > 0 { Divider().padding(.horizontal, 16) }
-                                    SwipeToDeleteRow(edgeInset: 16, onTap: { editingTransaction = tx }, onDelete: { delete(tx) }) {
-                                        row(tx)
-                                    }
+                                    TransactionItem(transaction: tx, detail: detail) { editingTransaction = tx }
                                 }
                             }
                         }
@@ -102,6 +102,11 @@ struct LedgerTab: View {
                 .padding(.top, 8)
                 .padding(.bottom, 28)
                 .hingeCentered()
+            }
+            .overlay {
+                if !searchText.isEmpty, groups.isEmpty, !allTransactions.isEmpty {
+                    EmptyState("查無「\(searchText)」", icon: "magnifyingglass")
+                }
             }
             .systemSwipeContainer()
             .scrollsToTopOnReselect(.ledger)
@@ -128,13 +133,8 @@ struct LedgerTab: View {
         }
     }
 
-    private func row(_ tx: Transaction) -> some View {
-        TransactionRow(transaction: tx, detail: detail(tx), opens: true)
-    }
-
     private func detail(_ tx: Transaction) -> String {
-        guard !tx.isDeleted, tx.modelContext != nil else { return "" }
-        return "\(tx.fromAccount?.name ?? "未知帳戶")・" + tx.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .zh))
+        "\(tx.fromAccount?.name ?? "未知帳戶")・" + tx.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .zh))
     }
 
     private func dayLabel(_ d: Date) -> String {
@@ -145,11 +145,4 @@ struct LedgerTab: View {
         return d.formatted(cal.isDate(d, equalTo: .now, toGranularity: .year) ? style : style.year())
     }
 
-    // MARK: 刪除交易
-
-    private func delete(_ tx: Transaction) {
-        tx.revertBalanceEffect()      // 先還原餘額
-        modelContext.delete(tx)
-        try? modelContext.save()
-    }
 }

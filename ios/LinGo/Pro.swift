@@ -204,7 +204,7 @@ struct ProPaywall: View {
         VStack(spacing: 8) {
             Text("GOs PRO 會自動續訂，到期前可在 App Store 的訂閱管理取消。零記 Pro 買斷只付一次。")
             HStack(spacing: 16) {
-                Link("使用條款", destination: URL(string: "https://howweichi-app.github.io/terms/")!)
+                Link("服務條款", destination: URL(string: "https://howweichi-app.github.io/terms/")!)
                 Link("隱私權政策", destination: URL(string: "https://howweichi-app.github.io/privacy/")!)
             }
             .buttonStyle(.press).foregroundStyle(Color.themeAccent)

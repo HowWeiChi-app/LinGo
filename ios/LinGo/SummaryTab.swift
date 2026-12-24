@@ -11,6 +11,7 @@ struct SummaryTab: View {
     @Query private var budgets: [Budget]
 
     @State private var selectedMonth = Date()
+    @State private var editingTransaction: Transaction?
 
     // 零用錢倒數用的「現在」；回到前景或跨日時更新
     @Environment(\.scenePhase) private var scenePhase
@@ -48,15 +49,18 @@ struct SummaryTab: View {
                             StatRow("淨值", "$\(Int(calculateNetWorth()).formatted())", "chart.line.uptrend.xyaxis")
                         }
                     }
-                    SectionBox(header: "最近交易") {
-                        if transactions.isEmpty {
-                            EmptyState("暫無交易明細", icon: "tray", message: "點擊下方「記帳」開始。")
-                        } else {
+                    if transactions.isEmpty {
+                        SectionBox(header: "最近交易") {
+                            EmptyState("尚無交易", icon: "tray", message: "請至「記帳」新增第一筆。")
+                        }
+                    } else {
+                        SectionBox(header: "最近交易", horizontalPadding: 0) {
                             VStack(spacing: 0) {
                                 ForEach(Array(transactions.prefix(5).enumerated()), id: \.element.id) { i, t in
-                                    if i > 0 { Divider().padding(.leading, 42) }
-                                    TransactionRow(transaction: t, detail: t.date.formatted(
-                                        Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .zh)))
+                                    if i > 0 { Divider().padding(.horizontal, 16) }
+                                    TransactionItem(transaction: t, detail: {
+                                        $0.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .zh))
+                                    }) { editingTransaction = t }
                                 }
                             }
                         }
@@ -67,7 +71,9 @@ struct SummaryTab: View {
                 .padding(.bottom, 28)
                 .hingeCentered()
             }
+            .systemSwipeContainer()
             .scrollsToTopOnReselect(.summary)
+            .sheet(item: $editingTransaction) { EditTransactionView(transaction: $0) }
             .navigationTitle("摘要")
             .themedBackground(title: "摘要", tabRoot: true)
             .onAppear { now = Date() }
@@ -94,9 +100,9 @@ struct SummaryTab: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(countdown.daysLeft > 0 ? "距下次零用錢還有 \(countdown.daysLeft) 天" : "今天發零用錢").font(.app(.headline))
                 if countdown.remaining < 0 {
-                    Text("本期已超支 $\(Int(-countdown.remaining))").font(.app(.caption)).foregroundStyle(.red)
+                    Text("本期已超支 $\(Int(-countdown.remaining).formatted())").font(.app(.caption)).foregroundStyle(.red)
                 } else {
-                    Text(countdown.daysLeft > 0 ? "每天平均還能花 $\(Int(countdown.dailyAmount))" : "今天還能花 $\(Int(countdown.dailyAmount))")
+                    Text(countdown.daysLeft > 0 ? "每天平均還能花 $\(Int(countdown.dailyAmount).formatted())" : "今天還能花 $\(Int(countdown.dailyAmount).formatted())")
                         .font(.app(.caption)).foregroundStyle(.textSecondary)
                 }
             }

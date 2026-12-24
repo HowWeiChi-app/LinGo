@@ -27,6 +27,7 @@ struct RecordTab: View {
     @State private var transactionDate = Date()
     @State private var tagsString = ""
     @State private var isRecurring = false
+    @State private var notice: String?
 
     // MARK: 鍵盤聚焦控制
 
@@ -76,6 +77,9 @@ struct RecordTab: View {
             .navigationTitle("記帳")
             .themedBackground(title: "記帳", tabRoot: true)
             .ownBarItems(canSave ? [OwnBarButton(title: "儲存", icon: "checkmark", showsTitle: true) { saveTransaction() }] : [], back: false)
+            .appAlert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("好") { notice = nil }
+            }
 
             // MARK: 預設值
 
@@ -154,8 +158,10 @@ struct RecordTab: View {
         try? modelContext.save()
         Task { await Reminders.recordedToday() }
 
+        let saved = "已新增\(transactionType.rawValue) $\(Int(amount).formatted())"
         resetForm()
         recurrence = .monthly
+        withAnimation { notice = saved }
     }
 
     private func resetForm() {

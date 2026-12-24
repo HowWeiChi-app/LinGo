@@ -405,6 +405,36 @@ struct TransactionRow: View {
     }
 }
 
+// MARK: - 交易清單的一列（同捲字的清單：點一下打開、左滑刪除、長按出選單）
+
+/// 放在 `SectionBox(horizontalPadding: 0)` 裡，外層 ScrollView 要加 `systemSwipeContainer()`
+struct TransactionItem: View {
+    let transaction: Transaction
+    let detail: (Transaction) -> String
+    let edit: () -> Void
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        // 刪除後列還會多畫一次，讀已刪除的資料會閃退
+        if !transaction.isDeleted, transaction.modelContext != nil {
+            SwipeToDeleteRow(edgeInset: 16, onTap: edit, onDelete: delete) {
+                TransactionRow(transaction: transaction, detail: detail(transaction), opens: true)
+            }
+            .appContextMenu {
+                AppMenuRow(title: "編輯", icon: "pencil") { edit() }
+                AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete() }
+            }
+        }
+    }
+
+    private func delete() {
+        guard !transaction.isDeleted, transaction.modelContext != nil else { return }
+        transaction.revertBalanceEffect()      // 先還原餘額
+        modelContext.delete(transaction)
+        try? modelContext.save()
+    }
+}
+
 // MARK: - 金額輸入（數字鍵盤沒有完成鍵，輸入時右邊放一顆打勾）
 
 struct AmountField<Field: Hashable>: View {

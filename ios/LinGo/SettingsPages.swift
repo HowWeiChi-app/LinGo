@@ -122,34 +122,41 @@ struct AccountSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                SectionBox(footer: "點一下編輯，左滑刪除。", horizontalPadding: 0) {
-                    VStack(spacing: 0) {
-                        ForEach(accounts) { account in
-                            SwipeToDeleteRow(edgeInset: 16, onTap: { editingAccount = account }, onDelete: { delete(account) }) {
+                SectionBox {
+                    Button { showAddAccountSheet = true } label: {
+                        HStack(spacing: 14) {
+                            LIcon("plus.circle.fill").foregroundStyle(Color.themeAccent).frame(width: 24)
+                            Text("新增帳戶").font(.app(.headline)).foregroundStyle(Color.themeAccent)
+                            Spacer()
+                        }
+                        .sectionRow().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press)
+                }
+                if !accounts.isEmpty {
+                    SectionBox(header: "帳戶", horizontalPadding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(accounts) { account in
+                                if account.id != accounts.first?.id { Divider().padding(.leading, 54).padding(.trailing, 16) }
                                 // 刪除後列還會多畫一次，讀已刪除的資料會閃退
                                 if !account.isDeleted, account.modelContext != nil {
-                                    LabeledContent {
-                                        Text("$\(Int(account.balance))").font(.app(.body, .semibold)).monospacedDigit()
-                                    } label: {
+                                    SwipeToDeleteRow(edgeInset: 16, onTap: { editingAccount = account }, onDelete: { delete(account) }) {
                                         HStack(spacing: 14) {
                                             LIcon(getAccountIcon(account.type)).foregroundStyle(Color.themeAccent).frame(width: 24)
                                             Text(account.name).foregroundStyle(.primary)
+                                            Spacer()
+                                            Text("$\(Int(account.balance).formatted())").foregroundStyle(.textSecondary).monospacedDigit()
+                                            LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary)
                                         }
+                                        .sectionRow()
                                     }
-                                    .sectionRow()
+                                    .appContextMenu {
+                                        AppMenuRow(title: "編輯", icon: "pencil") { editingAccount = account }
+                                        AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete(account) }
+                                    }
                                 }
                             }
-                            Divider().padding(.horizontal, 16)
                         }
-                        Button { showAddAccountSheet = true } label: {
-                            HStack {
-                                Label { Text("新增帳戶/錢包") } icon: { LIcon("plus.circle.fill") }
-                                    .font(.app(.headline)).foregroundStyle(Color.themeAccent)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 16).sectionRow().contentShape(Rectangle())
-                        }
-                        .buttonStyle(.press)
                     }
                 }
             }
@@ -272,24 +279,62 @@ struct AutoBackupSettings: View {
 // MARK: - 設定 › 關於與授權
 
 struct AboutView: View {
+    private static let contacts = [("認識 HowWeiChi", "https://howweichi.me/about/"), ("聯絡我們", "https://howweichi.me/contact/"),
+                                   ("Instagram @howweichi.co", "https://www.instagram.com/howweichi.co")]
+    private static let sources = [
+        ("程式碼", "採 PolyForm Noncommercial 1.0.0 授權，不可商業使用。"),
+        ("圖示與插圖", "介面圖示為 Apple SF Symbols，插圖由 HowWeiChi 設計。"),
+        ("字型", "Apple 系統字型，包含 San Francisco、New York、Chalkboard SE，以及中文的蘋方、手札、宋體與圓體。"),
+    ]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                SectionBox(header: "關於我們", footer: "本 App 由學生開發，並非任何學校的官方服務。") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("HowWeiChi 是師大附中學生的自主學習專案，零記 LinGo 由我們設計與開發。")
+                            .font(.app(.subheadline)).foregroundStyle(Color.primary)   // .primary 會跟著外層變成主題色
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 8)
+                        ForEach(Self.contacts, id: \.0) { title, url in
+                            Divider()
+                            link(title, url)
+                        }
+                    }
+                    .buttonStyle(.press).foregroundStyle(Color.themeAccent)
+                }
                 SectionBox(header: "授權") {
-                    Text("程式碼採 PolyForm Noncommercial 1.0.0，不可商業使用。介面圖示是 Apple SF Symbols，插圖由 HowWeiChi 設計。")
-                        .font(.app(.subheadline)).foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 8)
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(Self.sources.enumerated()), id: \.element.0) { i, s in
+                            if i > 0 { Divider() }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(s.0).font(.app(.subheadline, .semibold))
+                                Text(s.1).font(.app(.footnote)).foregroundStyle(.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                        }
+                    }
                 }
                 SectionBox(header: "隱私", footer: "帳本存在這台裝置，備份位置由你決定；放在 iCloud 雲碟的備份，刪除 App 後仍會保留。檢查更新時只向 GitHub 讀版本資訊。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase）。兩者都不送出帳本資料。") {
-                    Link("GitHub 原始碼", destination: URL(string: "https://github.com/HowWeiChi-app/LinGo")!)
-                        .frame(maxWidth: .infinity, alignment: .leading).sectionRow()
-                        .buttonStyle(.press).foregroundStyle(Color.themeAccent)
+                    VStack(spacing: 0) {
+                        link("隱私權政策", "https://howweichi-app.github.io/privacy/")
+                        Divider()
+                        link("服務條款", "https://howweichi-app.github.io/terms/")
+                        Divider()
+                        link("GitHub 原始碼", "https://github.com/HowWeiChi-app/LinGo")
+                    }
+                    .buttonStyle(.press).foregroundStyle(Color.themeAccent)
                 }
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
         .themedBackground(title: "關於與授權")
         .navigationTitle("關於與授權")
+    }
+
+    private func link(_ title: String, _ url: String) -> some View {
+        Link(title, destination: URL(string: url)!)
+            .frame(maxWidth: .infinity, alignment: .leading).sectionRow()
     }
 }
