@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3300 2200">
+ <g id="Notes">
+  <rect id="artboard" fill="white" height="2200" width="3300" x="0" y="0"/>
+  <text id="template-version" transform="matrix(1 0 0 1 263 1933)" style="font-family: 'SFProText-Regular', 'SF Pro Text'; font-size: 13px;">5.0</text>
+ </g>
+ <g id="Guides">
+  <g id="H-reference" transform="matrix(1 0 0 1 339 696)">
+   <path d="M0.99-70.46L0.99 0"/>
+  </g>
+  <line id="Baseline-S" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="625.54" y2="625.54"/>
+  <line id="Baseline-M" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="1156" y2="1156"/>
+  <line id="Capline-M" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="1085.55" y2="1085.55"/>
+  <line id="Baseline-L" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="1616" y2="1616"/>
+  <line id="Capline-L" stroke="#27AAE1" stroke-width="0.577" x1="263" x2="3036" y1="1545.54" y2="1545.54"/>
+  <line id="left-margin-Regular-M" stroke="#00AEEF" stroke-width="0.577" x1="1358" x2="1358" y1="1030.79" y2="1190.12"/>
+  <line id="right-margin-Regular-M" stroke="#00AEEF" stroke-width="0.577" x1="1532" x2="1532" y1="1030.79" y2="1190.12"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M" transform="matrix(1.62 0 0 1.62 1364 1040)">
+   <path d="M 83.70 50.00 L 83.70 69.00 C 83.70 77.12 77.12 83.70 69.00 83.70 L 31.00 83.70 C 22.88 83.70 16.30 77.12 16.30 69.00 L 16.30 31.00 C 16.30 22.88 22.88 16.30 31.00 16.30 L 69.00 16.30 C 77.12 16.30 83.70 22.88 83.70 31.00 L 83.70 50.00 Z M 90.30 50.00 L 90.30 31.00 C 90.30 19.24 80.76 9.70 69.00 9.70 L 31.00 9.70 C 19.24 9.70 9.70 19.24 9.70 31.00 L 9.70 69.00 C 9.70 80.76 19.24 90.30 31.00 90.30 L 69.00 90.30 C 80.76 90.30 90.30 80.76 90.30 69.00 L 90.30 50.00 Z"/>
+   <path d="M 33.00 53.30 L 67.00 53.30 C 68.82 53.30 70.30 51.82 70.30 50.00 C 70.30 48.18 68.82 46.70 67.00 46.70 L 33.00 46.70 C 31.18 46.70 29.70 48.18 29.70 50.00 C 29.70 51.82 31.18 53.30 33.00 53.30 Z"/>
+   <path d="M 46.70 33.00 L 46.70 67.00 C 46.70 68.82 48.18 70.30 50.00 70.30 C 51.82 70.30 53.30 68.82 53.30 67.00 L 53.30 33.00 C 53.30 31.18 51.82 29.70 50.00 29.70 C 48.18 29.70 46.70 31.18 46.70 33.00 Z"/>
+  </g>
+ </g>
+</svg>

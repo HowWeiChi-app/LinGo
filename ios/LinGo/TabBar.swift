@@ -5,18 +5,18 @@ import UIKit
 // 分頁列用系統的（iPhone 在底部、iPhone Duo 在側邊，系統自己排版和選取透鏡）。
 // 只換圖示，並用 UIKit 在玻璃底座的圖層上加一圈墨線外框；不加硬陰影（畫在半透明玻璃後面會透出第二條線）。
 
-/// 分頁圖示（SF Symbols）：放大成固定大小的模板圖，系統分頁列才不會把它縮得太小
+/// 分頁圖示（lingo.* symbol set）：放大成固定大小的模板圖，系統分頁列才不會把它縮得太小
 enum TabIcons {
     private static var cache: [String: UIImage] = [:]
     /// 和 MainTabs 的 Tab 順序一致
-    static let order = ["house", "text.book.closed", "plus.app", "chart.bar", "gearshape"]
+    static let order = ["lingo.home", "lingo.chart", "lingo.add", "lingo.ledger", "lingo.person"]
 
     static func image(_ name: String) -> Image { Image(uiImage: uiImage(name)) }
 
     static func uiImage(_ name: String) -> UIImage {
         if let cached = cache[name] { return cached }
         let cfg = UIImage.SymbolConfiguration(pointSize: 24, weight: .regular)
-        let base = UIImage(systemName: name, withConfiguration: cfg) ?? UIImage()
+        let base = UIImage(named: name, in: nil, with: cfg) ?? UIImage(named: name) ?? UIImage()
         let fmt = UIGraphicsImageRendererFormat.default()
         fmt.opaque = false
         let img = UIGraphicsImageRenderer(size: base.size, format: fmt).image { _ in
@@ -169,7 +169,6 @@ struct TabBarStyler: UIViewControllerRepresentable {
             }
             func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
         }
-        private static let order: [AppTab] = [.summary, .ledger, .add, .analytics, .settings]   // 和 MainTabs 的 Tab 順序一致
         private weak var reselectBar: UITabBar?
         private func installReselect() {
             guard let tbc = tabBarController ?? Self.findTabBarController(view.window?.rootViewController),
@@ -190,8 +189,8 @@ struct TabBarStyler: UIViewControllerRepresentable {
             guard g.state == .ended, let tbc = g.controller else { return }
             let start = g.startIndex
             DispatchQueue.main.async {   // 系統換分頁比放開手指晚一拍：下一輪再比，沒換才算「再點一次」
-                guard start >= 0, tbc.selectedIndex == start, Self.order.indices.contains(start) else { return }
-                NotificationCenter.default.post(name: .tabReselected, object: Self.order[start])
+                guard start >= 0, tbc.selectedIndex == start, AppTab.order.indices.contains(start) else { return }
+                NotificationCenter.default.post(name: .tabReselected, object: AppTab.order[start])
             }
         }
 

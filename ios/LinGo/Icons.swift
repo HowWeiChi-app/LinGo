@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every icon in LinGo is an SF Symbol. `LIcon` keeps the call sites short and lets a few icons be given an
+/// Every icon in LinGo is an SF Symbol, except the tab icons and the flame (`lingo.*` in the asset catalog). `LIcon` keeps the call sites short and lets a few icons be given an
 /// exact size; otherwise the symbol sizes and weights itself from the surrounding font like any `Image(systemName:)`.
 struct LIcon: View {
     let name: String
@@ -12,7 +12,7 @@ struct LIcon: View {
     }
 
     var body: some View {
-        let image = Image(systemName: name)
+        let image = name.hasPrefix("lingo.") ? Image(name) : Image(systemName: name)
         Group {
             if let size {
                 image.font(.system(size: size * 0.85)).frame(width: size, height: size)

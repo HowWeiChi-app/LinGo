@@ -345,6 +345,8 @@ struct OwnBarButton {
     let title: String
     let icon: String
     var showsTitle = false
+    /// 新手導覽介紹到這顆按鈕時的 id
+    var tour: String? = nil
     let action: () -> Void
 
     /// 這顆按鈕在膠囊裡的寬度：圖示固定 48，文字照 App 字體量
@@ -537,6 +539,7 @@ private struct OwnBarItems<Items: View>: ViewModifier {
                                 }
                             }
                             .accessibilityLabel(buttons[i].title)
+                            .tourSpot(buttons[i].tour)
                         }
                         if !menuFirst { menuButton }
                     }

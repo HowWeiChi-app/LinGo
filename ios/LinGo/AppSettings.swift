@@ -47,6 +47,11 @@ import SwiftUI
     }
     @ObservationIgnored private var cachedTheme: AppTheme?
     var colorScheme: ColorScheme? { appearance == 1 ? .light : appearance == 2 ? .dark : nil }
+    /// 給可以切換外觀的視窗（設定）用：開著時改回「跟隨系統」，SwiftUI 不會清掉視窗上原本的深淺色，要直接指定系統目前的。
+    /// 看螢幕的：切換的當下，場景回報的還是舊的
+    var sheetScheme: ColorScheme {
+        colorScheme ?? ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light)
+    }
     /// nil for 手札: any design here would swap its English face back to the system font (order = AppFont.options)
     var fontDesign: Font.Design? { [.default, nil, .serif, .monospaced, .rounded][min(4, max(0, fontStyle))] }
 }

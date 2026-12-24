@@ -350,7 +350,7 @@ struct StatRow: View {
     }
 }
 
-// MARK: - 交易列（摘要、帳本共用）
+// MARK: - 交易列（主頁、帳本、記帳日曆共用）
 
 struct TransactionRow: View {
     let transaction: Transaction

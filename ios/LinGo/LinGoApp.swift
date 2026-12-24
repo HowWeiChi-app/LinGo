@@ -146,13 +146,13 @@ private struct AppRootView: View {
     }
 }
 
-enum AppTab: Hashable { case summary, ledger, add, analytics, settings }
+enum AppTab: Hashable { case home, analytics, add, ledger, profile }
 
 struct MainTabs: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var tab: AppTab = .summary
+    @State private var tab: AppTab = .home
 
     /// 從頁面裡的按鈕換分頁：舊畫面淡出成新畫面（TabCrossfade）；點分頁列則直接切換，和捲字一樣
     private func select(_ new: AppTab) {
@@ -186,11 +186,11 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             // 系統分頁列，只換圖示（TabBar.swift）；順序要和 TabIcons.order 一致
-            Tab(value: AppTab.summary) { SummaryTab { select(.add) } } label: { TabIcons.image("house").accessibilityLabel("摘要") }
-            Tab(value: AppTab.ledger) { LedgerTab() } label: { TabIcons.image("text.book.closed").accessibilityLabel("帳本") }
-            Tab(value: AppTab.add) { RecordTab() } label: { TabIcons.image("plus.app").accessibilityLabel("記帳") }
-            Tab(value: AppTab.analytics) { AnalyticsTab() } label: { TabIcons.image("chart.bar").accessibilityLabel("分析") }
-            Tab(value: AppTab.settings) { SettingsTab() } label: { TabIcons.image("gearshape").accessibilityLabel("設定") }
+            Tab(value: AppTab.home) { HomeTab { select(.add) } } label: { TabIcons.image("lingo.home").accessibilityLabel("主頁") }
+            Tab(value: AppTab.analytics) { AnalyticsTab() } label: { TabIcons.image("lingo.chart").accessibilityLabel("分析") }
+            Tab(value: AppTab.add) { RecordTab() } label: { TabIcons.image("lingo.add").accessibilityLabel("記帳") }
+            Tab(value: AppTab.ledger) { LedgerTab() } label: { TabIcons.image("lingo.ledger").accessibilityLabel("帳本") }
+            Tab(value: AppTab.profile) { ProfileTab() } label: { TabIcons.image("lingo.person").accessibilityLabel("我的") }
         }
         // 頁面直接切換，不淡入淡出。只關「換分頁」這一下：不指定 value 會把五個分頁裡所有的動畫都關掉
         .transaction(value: tab) { $0.animation = nil }

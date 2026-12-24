@@ -9,10 +9,12 @@ struct ShareItem: Identifiable {
     let url: URL
 }
 
-struct SettingsTab: View {
+struct SettingsView: View {
+    /// 打開設定後直接進「自動備份」（新手導覽最後一步）
+    var openBackup = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \Account.name) private var accounts: [Account]
     @Query private var budgets: [Budget]
 
     @StateObject private var securityManager = SecurityManager.shared
@@ -29,6 +31,8 @@ struct SettingsTab: View {
     @State private var showWipeConfirm = false
     @State private var showReplayConfirm = false
     @State private var showAutoBackup = false
+    /// 在這個視窗裡改過外觀（見 `AppSettings.sheetScheme`）
+    @State private var schemeChanged = false
 
     // MARK: - 自動匯出設定
 
@@ -99,11 +103,6 @@ struct SettingsTab: View {
         return "略過重複 \(p.duplicates) 筆、格式錯誤 \(p.invalid) 筆。CSV 不含帳戶餘額，請選擇是否讓這些交易影響目前餘額。"
     }
 
-    /// 帳戶列的狀態文字
-    private var accountSummary: String {
-        accounts.isEmpty ? "尚未新增" : accounts.map(\.name).joined(separator: "、")
-    }
-
     /// 每日提醒列的狀態文字
     private var reminderSummary: String {
         guard reminderOn else { return "每日提醒已關閉" }
@@ -133,8 +132,6 @@ struct SettingsTab: View {
                     }
                     SectionBox(header: "帳本", verticalPadding: 6) {
                         VStack(spacing: 0) {
-                            SettingsRow("creditcard.fill", "帳戶", accountSummary) { AccountSettings() }
-                            Divider().padding(.leading, 42)
                             SettingsRow("chart.pie.fill", "每月預算", "$\(Int(budgets.first?.totalAmount ?? 10000).formatted())",
                                         action: { showBudgetSettingSheet = true })
                             Divider().padding(.leading, 42)
@@ -162,7 +159,7 @@ struct SettingsTab: View {
                     }
                     SectionBox(header: "備份", footer: hasBackupPassword
                                ? "備份會加密，分享的 CSV 不加密。忘記密碼就無法還原。"
-                               : "沒有備份密碼時，備份和分享的 CSV 都不加密。", verticalPadding: 6, tour: "backup") {
+                               : "沒有備份密碼時，備份和分享的 CSV 都不加密。", verticalPadding: 6) {
                         VStack(spacing: 0) {
                             SettingsRow("clock.arrow.circlepath", "自動備份", autoBackupSummary) { AutoBackupSettings() }
                             Divider().padding(.leading, 42)
@@ -198,7 +195,7 @@ struct SettingsTab: View {
                     }
                     SectionBox(header: "說明") {
                         VStack(spacing: 0) {
-                            SettingsButton("重看新手導覽") { Tour.shared.start(after: 0) }
+                            SettingsButton("重看新手導覽") { dismiss(); Tour.shared.start(after: 0.7) }
                             Divider()
                             SettingsButton("重做初始設定") { showReplayConfirm = true }
                             Divider()
@@ -221,9 +218,9 @@ struct SettingsTab: View {
                 .padding(.bottom, 28)
                 .hingeCentered()
             }
-            .scrollsToTopOnReselect(.settings)
             .navigationTitle("設定")
-            .themedBackground(title: "設定", tabRoot: true)
+            .themedBackground(title: "設定")
+            .ownBarItems([OwnBarButton(title: "完成", icon: "checkmark") { dismiss() }], back: false)
             .onAppear {
                 hasBackupPassword = BackupKeychain.hasPassword
                 backupFolderName = BackupFolderBookmark.displayName
@@ -235,9 +232,13 @@ struct SettingsTab: View {
                 if phase == .active { Task { await NotificationAccess.shared.refresh() } }
             }
             .navigationDestination(isPresented: $showAutoBackup) { AutoBackupSettings() }
-            .onChange(of: Tour.shared.opensBackup) { _, on in if on { Tour.shared.opensBackup = false; showAutoBackup = true } }
+            .task {   // 等設定頁滑上來再進去，使用者才看得出這一頁在設定裡
+                guard openBackup else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { showAutoBackup = true }
+            }
             .appAlert("重做初始設定？", isPresented: $showReplayConfirm) {
-                Button("開始") { settings.welcomed = true; settings.onboarded = false }
+                Button("開始") { settings.welcomed = true; settings.onboarded = false; dismiss() }
                 Button("取消", role: .cancel) {}
             } message: { Text("將重新設定每月預算、提醒與外觀。帳本資料將保留。") }
             .appAlert("清除所有資料？", isPresented: $showWipeConfirm) {
@@ -396,6 +397,8 @@ struct SettingsTab: View {
                 }
             }
         }
+        .preferredColorScheme(schemeChanged ? settings.sheetScheme : settings.colorScheme)
+        .onChange(of: settings.appearance) { schemeChanged = true }
     }
 
     // MARK: - 外觀與安全鎖

@@ -7,12 +7,12 @@ import SwiftUI
 
     struct Step { let id: String; let tab: AppTab; let title: String; let text: String }
     static let steps = [
-        Step(id: "today", tab: .summary, title: "本月預算", text: "本月已用多少、還剩多少，一眼就能看到。將零用錢設為訂閱後，也會顯示距離下次零用錢的天數。"),
-        Step(id: "ledger", tab: .ledger, title: "尋找交易", text: "可搜尋店名和備註，右上角可排序、篩選或一次選取多筆。左滑或長按任一筆即可刪除。"),
+        Step(id: "today", tab: .home, title: "本月預算", text: "本月已用多少、還剩多少，一眼就能看到。將零用錢設為訂閱後，也會顯示距離下次零用錢的天數。"),
+        Step(id: "analytics", tab: .analytics, title: "分析", text: "切換本週、本月或年度，查看預算、支出分類與收支趨勢。"),
         Step(id: "record", tab: .add, title: "記一筆", text: "輸入金額，選好分類和帳戶就能儲存。也能用 Siri 或捷徑 App 記一筆支出。"),
         Step(id: "recurring", tab: .add, title: "訂閱自動入帳", text: "每週、每月或每年固定的收支，開啟「設為訂閱」後，到期會自動入帳。"),
-        Step(id: "analytics", tab: .analytics, title: "分析", text: "切換本週、本月或年度，查看預算、支出分類與收支趨勢。"),
-        Step(id: "backup", tab: .settings, title: "備份", text: "帳本只存在這支 iPhone，建議開啟自動備份。點「看自動備份」就能設定。想再看一次導覽，請至設定的「說明」。"),
+        Step(id: "ledger", tab: .ledger, title: "尋找交易", text: "可搜尋店名和備註，右上角可排序、篩選或一次選取多筆。左滑或長按任一筆即可刪除。"),
+        Step(id: "backup", tab: .profile, title: "設定與備份", text: "設定在「我的」右上角。帳本只存在這支 iPhone，建議開啟自動備份，點「看自動備份」就能設定。想再看一次導覽，請至設定的「說明」。"),
     ]
 
     /// 目前第幾步；nil 是沒有在導覽
@@ -49,7 +49,7 @@ import SwiftUI
 
     func next() { if let i = index { go(i + 1) } }
 
-    /// 最後一步按了「看自動備份」：設定分頁看到就打開那一頁
+    /// 最後一步按了「看自動備份」：「我的」看到就打開設定裡的那一頁
     var opensBackup = false
 
     func end() {
@@ -136,9 +136,9 @@ import SwiftUI
 
 extension AppTab {
     /// 分頁列的順序，和 `MainTabs` 一樣
-    static let order: [AppTab] = [.summary, .ledger, .add, .analytics, .settings]
+    static let order: [AppTab] = [.home, .analytics, .add, .ledger, .profile]
     var name: String {
-        switch self { case .summary: "摘要"; case .ledger: "帳本"; case .add: "記帳"; case .analytics: "分析"; case .settings: "設定" }
+        switch self { case .home: "主頁"; case .analytics: "分析"; case .add: "記帳"; case .ledger: "帳本"; case .profile: "我的" }
     }
     var icon: String { TabIcons.order[Self.order.firstIndex(of: self) ?? 0] }
 }

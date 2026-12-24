@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import Combine
 
-struct SummaryTab: View {
+struct HomeTab: View {
     /// 切到記帳分頁
     let record: () -> Void
 
@@ -72,10 +72,10 @@ struct SummaryTab: View {
                 .hingeCentered()
             }
             .systemSwipeContainer()
-            .scrollsToTopOnReselect(.summary)
+            .scrollsToTopOnReselect(.home)
             .sheet(item: $editingTransaction) { EditTransactionView(transaction: $0) }
-            .navigationTitle("摘要")
-            .themedBackground(title: "摘要", tabRoot: true)
+            .navigationTitle("主頁")
+            .themedBackground(title: "主頁", tabRoot: true)
             .onAppear { now = Date() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { now = Date() }
