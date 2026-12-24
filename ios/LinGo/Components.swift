@@ -415,15 +415,15 @@ struct TransactionItem: View {
     @Environment(\.modelContext) private var modelContext
 
     var body: some View {
-        // 刪除後列還會多畫一次，讀已刪除的資料會閃退
-        if !transaction.isDeleted, transaction.modelContext != nil {
-            SwipeToDeleteRow(edgeInset: 16, onTap: edit, onDelete: delete) {
+        SwipeToDeleteRow(edgeInset: 16, onTap: edit, onDelete: delete) {
+            // 刪除後列還會多畫一次，讀已刪除的資料會閃退（detail 也會讀，所以要在這裡先擋）
+            if !transaction.isDeleted, transaction.modelContext != nil {
                 TransactionRow(transaction: transaction, detail: detail(transaction), opens: true)
             }
-            .appContextMenu {
-                AppMenuRow(title: "編輯", icon: "pencil") { edit() }
-                AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete() }
-            }
+        }
+        .appContextMenu {
+            AppMenuRow(title: "編輯", icon: "pencil") { edit() }
+            AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete() }
         }
     }
 

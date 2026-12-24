@@ -138,9 +138,9 @@ struct AccountSettings: View {
                         VStack(spacing: 0) {
                             ForEach(accounts) { account in
                                 if account.id != accounts.first?.id { Divider().padding(.leading, 54).padding(.trailing, 16) }
-                                // 刪除後列還會多畫一次，讀已刪除的資料會閃退
-                                if !account.isDeleted, account.modelContext != nil {
-                                    SwipeToDeleteRow(edgeInset: 16, onTap: { editingAccount = account }, onDelete: { delete(account) }) {
+                                SwipeToDeleteRow(edgeInset: 16, onTap: { editingAccount = account }, onDelete: { delete(account) }) {
+                                    // 刪除後列還會多畫一次，讀已刪除的資料會閃退
+                                    if !account.isDeleted, account.modelContext != nil {
                                         HStack(spacing: 14) {
                                             LIcon(getAccountIcon(account.type)).foregroundStyle(Color.themeAccent).frame(width: 24)
                                             Text(account.name).foregroundStyle(.primary)
@@ -150,10 +150,10 @@ struct AccountSettings: View {
                                         }
                                         .sectionRow()
                                     }
-                                    .appContextMenu {
-                                        AppMenuRow(title: "編輯", icon: "pencil") { editingAccount = account }
-                                        AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete(account) }
-                                    }
+                                }
+                                .appContextMenu {
+                                    AppMenuRow(title: "編輯", icon: "pencil") { editingAccount = account }
+                                    AppMenuRow(title: "刪除", icon: "trash", destructive: true) { delete(account) }
                                 }
                             }
                         }
