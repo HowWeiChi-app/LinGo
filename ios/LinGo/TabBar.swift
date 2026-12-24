@@ -9,7 +9,7 @@ import UIKit
 enum TabIcons {
     private static var cache: [String: UIImage] = [:]
     /// 和 MainTabs 的 Tab 順序一致
-    static let order = ["house.fill", "book.closed.fill", "plus.circle.fill", "chart.bar.fill", "gearshape.fill"]
+    static let order = ["house", "text.book.closed", "plus.app", "chart.bar", "gearshape"]
 
     static func image(_ name: String) -> Image { Image(uiImage: uiImage(name)) }
 

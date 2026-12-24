@@ -326,20 +326,27 @@ extension Double {
     }
 }
 
-// MARK: - 並排的數字（同捲字「進階分析」）
+// MARK: - 統計列（同捲字「我的」的統計）
 
-struct StatNumber: View {
-    let value: String
-    let label: String
-    var color: Color = .primary
+struct StatRow: View {
+    let title: String, value: String, icon: String
+
+    init(_ title: String, _ value: String, _ icon: String) {
+        self.title = title
+        self.value = value
+        self.icon = icon
+    }
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text(value).font(.app(.title3, .bold)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.app(.caption, .semibold)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+        LabeledContent {
+            Text(value).font(.app(.body, .semibold)).monospacedDigit()
+        } label: {
+            HStack(spacing: 14) {
+                LIcon(icon).foregroundStyle(Color.themeAccent).frame(width: 24)
+                Text(title)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .sectionRow()
     }
 }
 
@@ -349,6 +356,8 @@ struct TransactionRow: View {
     let transaction: Transaction
     /// 標題下面的小字
     let detail: String
+    /// 點了會打開的列，右邊放箭頭
+    var opens = false
 
     private var isTransfer: Bool { transaction.type == .transfer }
 
@@ -368,6 +377,7 @@ struct TransactionRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(amountColor)
                 .lineLimit(1).fixedSize()
+            if opens { LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary) }
         }
         .sectionRow()
         .accessibilityElement(children: .combine)
@@ -380,9 +390,9 @@ struct TransactionRow: View {
 
     private var amount: String {
         switch transaction.type {
-        case .expense:  "- $\(Int(transaction.amount))"
-        case .income:   "+ $\(Int(transaction.amount))"
-        case .transfer: "$\(Int(transaction.amount))"
+        case .expense:  "- $\(Int(transaction.amount).formatted())"
+        case .income:   "+ $\(Int(transaction.amount).formatted())"
+        case .transfer: "$\(Int(transaction.amount).formatted())"
         }
     }
 
@@ -413,5 +423,6 @@ struct AmountField<Field: Hashable>: View {
                 SearchCircleButton(icon: "checkmark", label: "完成輸入", size: 36) { focus.wrappedValue = nil }
             }
         }
+        .frame(minHeight: 40)   // 打勾鈕出現時列高不變
     }
 }

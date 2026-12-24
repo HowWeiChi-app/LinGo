@@ -22,7 +22,7 @@ struct LedgerTab: View {
     // MARK: 篩選選單選項
 
     private var typeOptions: [(TransactionType?, String)] {
-        [(nil, "全部")] + TransactionType.allCases.map { ($0, $0.rawValue) }
+        [(nil, "全部 \(allTransactions.count)")] + TransactionType.allCases.map { ($0, $0.rawValue) }
     }
 
     /// 分類選單依「類型」連動：支出→支出分類、收入→收入分類、轉帳→只有全部、全部→所有分類
@@ -78,11 +78,6 @@ struct LedgerTab: View {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     SearchRow(text: $searchText, prompt: "搜尋備註、商店或標籤", inList: false)
                     OutlinedSegmentedPicker(selection: $selectedType, options: typeOptions)
-                    if selectedType != .transfer {   // 轉帳沒有分類
-                        SectionBox {
-                            AppMenuPicker(title: "分類", selection: $selectedCategory, options: categoryOptions).sectionRow()
-                        }
-                    }
                     if groups.isEmpty {
                         if allTransactions.isEmpty {
                             EmptyState("尚無交易", icon: "tray", message: "請至「記帳」新增第一筆。").padding(.vertical, 40)
@@ -111,8 +106,13 @@ struct LedgerTab: View {
             .systemSwipeContainer()
             .scrollsToTopOnReselect(.ledger)
             .scrollDismissesKeyboard(.immediately)
-            .navigationTitle("歷史")
-            .themedBackground(title: "歷史", tabRoot: true)
+            .navigationTitle("帳本")
+            .themedBackground(title: "帳本", tabRoot: true)
+            // 轉帳沒有分類，不放選單；有在篩選時圖示換成實心
+            .ownBarItems([], menu: selectedType == .transfer ? nil
+                         : ("分類", selectedCategory == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"), back: false) {
+                AppChoices(selection: $selectedCategory, options: categoryOptions)
+            }
             // 切換類型時，重設分類為「全部」（避免殘留不屬於該類型的分類）
             .onChange(of: selectedType) { _, _ in
                 selectedCategory = nil
@@ -129,7 +129,7 @@ struct LedgerTab: View {
     }
 
     private func row(_ tx: Transaction) -> some View {
-        TransactionRow(transaction: tx, detail: detail(tx))
+        TransactionRow(transaction: tx, detail: detail(tx), opens: true)
     }
 
     private func detail(_ tx: Transaction) -> String {

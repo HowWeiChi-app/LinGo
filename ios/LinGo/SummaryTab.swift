@@ -3,6 +3,9 @@ import SwiftData
 import Combine
 
 struct SummaryTab: View {
+    /// 切到記帳分頁
+    let record: () -> Void
+
     @Query(sort: \Account.name) private var accounts: [Account]
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query private var budgets: [Budget]
@@ -20,28 +23,32 @@ struct SummaryTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // 有零用錢訂閱才顯示，不受月份切換影響
-                    if let countdown = AllowanceCountdown(transactions: transactions, now: now) {
-                        SectionBox(header: "零用錢倒數", verticalPadding: 14) { allowanceSummary(countdown) }
-                    }
-                    SectionBox(header: "消費與預算") {
-                        VStack(alignment: .leading, spacing: 0) {
-                            PeriodSwitcher(date: $selectedMonth, component: .month)
-                            Divider()
-                            FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
-                                monthSummary(for: month)
+                    SectionBox(header: now.formatted(Date.FormatStyle().month().day().weekday(.wide).locale(.zh)), verticalPadding: 14) {
+                        VStack(spacing: 12) {
+                            // 有零用錢訂閱才顯示，不受月份切換影響
+                            if let countdown = AllowanceCountdown(transactions: transactions, now: now) {
+                                allowanceRow(countdown)
+                                Divider()
                             }
-                            .padding(.vertical, 12)
+                            PeriodSwitcher(date: $selectedMonth, component: .month)
+                            FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
+                                budgetRing(for: month)
+                            }
+                            Button("記一筆", pulso: "plus") { record() }
+                                .buttonStyle(PillButtonStyle(fill: .themeAccent, foreground: .onAccent, glass: true))
+                                .padding(.bottom, 4)
                         }
                     }
-                    SectionBox(header: "資產淨值", verticalPadding: 14) {
-                        HStack(alignment: .top, spacing: 8) {
-                            StatNumber(value: "$\(Int(calculateTotalAssets()))", label: "總資產")
-                            StatNumber(value: "$\(Int(calculateTotalLiabilities()))", label: "總負債")
-                            StatNumber(value: "$\(Int(calculateNetWorth()))", label: "淨值", color: .themeAccent)
+                    SectionBox(header: "資產") {
+                        VStack(spacing: 0) {
+                            StatRow("總資產", "$\(Int(calculateTotalAssets()).formatted())", "banknote")
+                            Divider().padding(.leading, 38)
+                            StatRow("總負債", "$\(Int(calculateTotalLiabilities()).formatted())", "creditcard")
+                            Divider().padding(.leading, 38)
+                            StatRow("淨值", "$\(Int(calculateNetWorth()).formatted())", "chart.line.uptrend.xyaxis")
                         }
                     }
-                    SectionBox(header: "最近交易紀錄") {
+                    SectionBox(header: "最近交易") {
                         if transactions.isEmpty {
                             EmptyState("暫無交易明細", icon: "tray", message: "點擊下方「記帳」開始。")
                         } else {
@@ -75,9 +82,9 @@ struct SummaryTab: View {
         }
     }
 
-    // MARK: - 零用錢倒數內容（版面同捲字的考試倒數）
+    // MARK: - 零用錢倒數（同捲字主頁的考前倒數）
 
-    private func allowanceSummary(_ countdown: AllowanceCountdown) -> some View {
+    private func allowanceRow(_ countdown: AllowanceCountdown) -> some View {
         HStack(spacing: 16) {
             VStack(spacing: 0) {
                 Text("\(countdown.daysLeft)").font(.app(size: 34, .bold)).monospacedDigit().foregroundStyle(Color.themeAccent)
@@ -85,43 +92,71 @@ struct SummaryTab: View {
             }
             .frame(minWidth: 64)
             VStack(alignment: .leading, spacing: 3) {
-                Text(countdown.daysLeft > 0
-                     ? "距離下次發零用錢還有 \(countdown.daysLeft) 天，每天平均還能花 $\(Int(countdown.dailyAmount))"
-                     : "今天發零用錢，今天還能花 $\(Int(countdown.dailyAmount))")
-                    .font(.app(.headline)).fixedSize(horizontal: false, vertical: true)
+                Text(countdown.daysLeft > 0 ? "距下次零用錢還有 \(countdown.daysLeft) 天" : "今天發零用錢").font(.app(.headline))
                 if countdown.remaining < 0 {
                     Text("本期已超支 $\(Int(-countdown.remaining))").font(.app(.caption)).foregroundStyle(.red)
+                } else {
+                    Text(countdown.daysLeft > 0 ? "每天平均還能花 $\(Int(countdown.dailyAmount))" : "今天還能花 $\(Int(countdown.dailyAmount))")
+                        .font(.app(.caption)).foregroundStyle(.textSecondary)
                 }
             }
             Spacer(minLength: 0)
         }
+        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: - 消費總額與預算內容（依指定月份）
+    // MARK: - 當月預算圓環（同捲字主頁的今日圓環）
 
-    private func monthSummary(for month: Date) -> some View {
+    private func budgetRing(for month: Date) -> some View {
         let spent = expense(in: month)
         let total = budgetAmount
         let percent = total > 0 ? spent / total : 0
         let left = Int(total) - Int(spent)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("NT$ \(Int(spent))").font(.app(size: 40, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                Text("已用 \(Int(percent * 100))%").font(.app(.subheadline)).foregroundStyle(.textSecondary).monospacedDigit()
+        return HStack(spacing: 22) {
+            ZStack {
+                Circle().stroke(Color.themeAccent.opacity(0.22), lineWidth: 12)
+                // 月份換了（看不見時）→ GrowIn 重新由 0 長出，淡入時同步成長
+                GrowIn(trigger: AnyHashable(month)) { grow in
+                    Circle().trim(from: 0, to: min(max(percent, 0), 1) * grow)
+                        .stroke(Color.themeAccent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                VStack(spacing: 0) {
+                    Text("\(Int(percent * 100))%").font(.app(size: 34, .bold)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text("已用預算").font(.app(.caption, .semibold)).foregroundStyle(.textSecondary)
+                }
+                .padding(.horizontal, 16)
             }
-            // 月份換了（看不見時）→ GrowIn 重新由 0 長出，淡入時同步成長
-            GrowIn(trigger: AnyHashable(month)) {
-                GrowBar(value: min(max(percent, 0), 1) * $0)
+            .frame(width: 112, height: 112)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("已用預算 \(Int(percent * 100))%")
+            // 放得下就用原本的字級；字放大或金額很長時才縮小
+            ViewThatFits(in: .horizontal) {
+                statLines(spent: spent, total: total, left: left).fixedSize()
+                statLines(spent: spent, total: total, left: left)
             }
-            HStack {
-                Text("總預算 $\(Int(total))")
-                Spacer()
-                Text(left >= 0 ? "剩餘 $\(left)" : "超支 $\(-left)").foregroundStyle(left >= 0 ? Color.textSecondary : .red)
-            }
-            .font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 8)
+    }
+
+    private func statLines(spent: Double, total: Double, left: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            statLine("cart", "支出", "$\(Int(spent).formatted())")
+            statLine("target", "預算", "$\(Int(total).formatted())")
+            statLine("wallet.bifold", left >= 0 ? "剩餘" : "超支", "$\(abs(left).formatted())")
+        }
+    }
+
+    private func statLine(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack(spacing: 8) {
+            LIcon(icon).font(.app(.subheadline, .semibold)).foregroundStyle(Color.themeAccent).frame(width: 20)
+            Text(label).font(.app(.subheadline)).foregroundStyle(Color.secondary)
+            Text(value).font(.app(.subheadline, .semibold)).foregroundStyle(Color.primary)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)   // 字放大時縮小，不要折成兩行
     }
 
     // MARK: - 計算

@@ -114,9 +114,9 @@ struct BudgetSheet: View {
                         .sectionRow()
                     }
                     if let suggested = suggestedBudget {
-                        SectionBox(footer: "依過去 \(recordedDays) 天、共消費 $\(Int(totalExpense)) 推算。"
+                        SectionBox(footer: "依過去 \(recordedDays) 天、共消費 $\(Int(totalExpense).formatted()) 推算。"
                                    + (recordedDays < 30 ? "採樣天數過少可能影響建議。" : "")) {
-                            SettingsButton("套用建議預算 $\(suggested)") {
+                            SettingsButton("套用建議預算 $\(suggested.formatted())") {
                                 amount = String(suggested)
                                 focusedField = nil
                             }

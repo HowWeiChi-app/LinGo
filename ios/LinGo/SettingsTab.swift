@@ -104,13 +104,13 @@ struct SettingsTab: View {
 
     /// 每日提醒列的狀態文字
     private var reminderSummary: String {
-        guard reminderOn else { return "關閉" }
+        guard reminderOn else { return "每日提醒已關閉" }
         return NotificationAccess.shared.denied ? "通知未開啟" : "每天 \(Reminders.timeText(reminderMinutes))"
     }
 
     /// 自動備份列的狀態文字
     private var autoBackupSummary: String {
-        guard autoExportEnabled else { return "關閉" }
+        guard autoExportEnabled else { return "自動備份已關閉" }
         let keep = autoExportKeep == 0 ? "不限份數" : "保留 \(autoExportKeep) 份"
         return "\(autoExportIntervalRaw)・\(keep)"
     }
@@ -124,7 +124,7 @@ struct SettingsTab: View {
                 VStack(alignment: .leading, spacing: 20) {
                     SectionBox(header: "帳號", verticalPadding: 6) {
                         VStack(spacing: 0) {
-                            SettingsRow("person.crop.circle.fill", "帳號", cloud.session?.email ?? "登入後確認 Pro") { CloudAccountView() }
+                            SettingsRow("person.crop.circle.fill", "帳號", cloud.session.map { "已登入 \($0.email)" } ?? "登入後可查看 Pro 狀態") { CloudAccountView() }
                             Divider().padding(.leading, 42)
                             SettingsRow("sparkles", "零記 Pro", cloud.planName) { ProSettingsView() }
                         }

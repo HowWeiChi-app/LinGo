@@ -191,7 +191,7 @@ private struct AnimatedTrendBarChart: View {
                 .font(.app(.caption2)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: axisWidth, height: plotHeight)
 
-                ZStack(alignment: .bottom) {
+                ZStack(alignment: .top) {   // 格線對齊左邊的刻度
                     VStack(spacing: 0) {
                         Divider()
                         Spacer()
@@ -203,7 +203,7 @@ private struct AnimatedTrendBarChart: View {
 
                     HStack(alignment: .bottom, spacing: 6) {
                         ForEach(labels, id: \.self) { label in
-                            VStack(spacing: 4) {
+                            VStack(spacing: 0) {
                                 HStack(alignment: .bottom, spacing: 3) {
                                     bar(amount(for: label, type: "收入"), color: .themeAccent, plotHeight: plotHeight)
                                     bar(amount(for: label, type: "支出"), color: .themeAccent.opacity(0.4), plotHeight: plotHeight)
@@ -257,13 +257,10 @@ struct AnalyticsTab: View {
     // MARK: 狀態
  
     @State private var selectedTimeRange = "本月"
-    @State private var selectedChartType = "分類佔比"
     @State private var anchorDate = Date()
  
     private let timeRanges = ["本週", "本月", "年度"]
  
-    private let chartTypes = ["分類佔比", "收支趨勢"]
-
     private var periodAnimationKey: String {
         let calendar = Calendar.current
         guard let interval = calendar.dateInterval(of: rangeComponent, for: anchorDate) else {
@@ -272,9 +269,6 @@ struct AnalyticsTab: View {
         return "\(selectedTimeRange)-\(interval.start.timeIntervalSinceReferenceDate)"
     }
 
-    private var chartAnimationKey: String {
-        "\(periodAnimationKey)-\(selectedChartType)"
-    }
  
     private var rangeComponent: Calendar.Component {
         switch selectedTimeRange {
@@ -426,29 +420,27 @@ struct AnalyticsTab: View {
                 VStack(alignment: .leading, spacing: 20) {
                     OutlinedSegmentedPicker(selection: $selectedTimeRange, options: timeRanges.map { ($0, $0) })
 
-                    SectionBox(header: selectedChartType) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            PeriodSwitcher(date: $anchorDate, component: rangeComponent)
-                            Divider()
-                            OutlinedSegmentedPicker(selection: $selectedChartType, options: chartTypes.map { ($0, $0) })
-                                .padding(.vertical, 12)
-                            Group {
-                                if selectedChartType == "分類佔比" { categoryChart } else { trendChart }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 320, maxHeight: 320)
-                            .sectionFade(key: periodAnimationKey)
-                        }
-                    }
+                    SectionBox { PeriodSwitcher(date: $anchorDate, component: rangeComponent) }
 
-                    SectionBox(header: "\(selectedTimeRange)預算監控", verticalPadding: 16) {
+                    SectionBox(header: "預算", verticalPadding: 16) {
                         SectionAnimationTrigger(resetKey: AnyHashable(periodAnimationKey)) { isActive, session in
                             budgetContent(isActive: isActive, animationSession: session)
                                 .sectionFade(key: periodAnimationKey)
                         }
                     }
 
-                    if selectedChartType == "分類佔比" && !categoryReportData.isEmpty {
-                        SectionBox(header: "支出排行榜") { ranking(categoryReportData) }
+                    SectionBox(header: "支出分類") {
+                        VStack(spacing: 0) {
+                            categoryChart.padding(.vertical, 12).sectionFade(key: periodAnimationKey)
+                            if !categoryReportData.isEmpty {
+                                Divider()
+                                ranking(categoryReportData)
+                            }
+                        }
+                    }
+
+                    SectionBox(header: "收支趨勢", verticalPadding: 16) {
+                        trendChart.sectionFade(key: periodAnimationKey)
                     }
                 }
                 .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
@@ -468,10 +460,10 @@ struct AnalyticsTab: View {
             EmptyState("目前沒有足夠的支出資料", icon: "chart.pie")
         } else {
             let total = items.reduce(0) { $0 + $1.totalAmount }
-            GrowIn(trigger: AnyHashable(chartAnimationKey)) { progress in
+            GrowIn(trigger: AnyHashable(periodAnimationKey)) { progress in
                 CategoryPieChart(items: items, total: total, progress: progress)
             }
-            .frame(height: 296)
+            .frame(height: 256)
         }
     }
 
@@ -482,7 +474,7 @@ struct AnalyticsTab: View {
             EmptyState("目前沒有足夠的收支資料", icon: "chart.bar.xaxis")
         } else {
             VStack(spacing: 16) {
-                GrowIn(trigger: AnyHashable(chartAnimationKey)) { progress in
+                GrowIn(trigger: AnyHashable(periodAnimationKey)) { progress in
                     AnimatedTrendBarChart(labels: trendLabels, items: trendData, maximum: trendYDomainMax, progress: progress)
                         .frame(height: 240)
                 }
@@ -510,7 +502,7 @@ struct AnalyticsTab: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(Int(percent * 100))%").font(.app(size: 40, .bold)).monospacedDigit()
-                Text("已花費 $\(Int(spent)) / 總預算 $\(Int(budget))")
+                Text("支出 $\(Int(spent))・預算 $\(Int(budget))")
                     .font(.app(.subheadline)).foregroundStyle(.textSecondary).monospacedDigit()
             }
             GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
