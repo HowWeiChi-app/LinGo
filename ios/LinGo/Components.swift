@@ -1,104 +1,9 @@
 import SwiftUI
 
-// MARK: - 內容層卡片背景
-// 依 Apple 對 Liquid Glass 的建議，內容層（列表、卡片、統計數據）不套用 Liquid Glass，
-// 該效果應保留給導覽層（工具列、分頁列）。內容層改用一般系統材質（Material）即可，
-// 這樣也能自動配合系統的透明度／降低動態效果等輔助功能設定。
-extension View {
-    func cardBackground(cornerRadius: CGFloat = 20, material: Material = .regularMaterial) -> some View {
-        background(material, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-    }
-}
-
-// MARK: - 數字鍵盤收鍵盤打勾按鈕
-// 數字鍵盤沒有 return 鍵，全 App 統一在輸入框右側放這顆打勾：
-// appTextStriking 實心底 + 鏤空透明勾勾，按下執行傳入的動作（通常是收鍵盤）。
-struct KeyboardDismissCheckmark: View {
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(Color.appTextStriking)
-                .frame(width: 30, height: 30)
-                .overlay {
-                    Image(systemName: "checkmark")
-                        .appFont(.system(size: 15, weight: .bold))
-                        .blendMode(.destinationOut)   // 勾勾挖成透明
-                }
-                .compositingGroup()                   // 挖除只作用在這個圓內
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - 選單選擇器（取代選單式 Picker，才能套用自選字體）
-// 用法：
-//   AppMenuPicker(title: "支付帳戶", options: opts, selection: $account)
-//   AppMenuPicker(title: "區間", options: opts, selection: $range, showsTitle: false)
-//
-// 說明：
-//   - title / Spacer 留在外層 HStack，Menu 只包右側「值 + chevron」，
-//     彈窗才會從右側出現（而非從整列中間彈出）。
-//   - 下拉內容改用 .inline 的 Picker，交回系統繪製，取得原生勾勾與對齊；
-//     外層觸發按鈕仍維持自選字體。
-struct AppMenuPicker<Value: Hashable>: View {
-    let title: String
-    let options: [(label: String, value: Value)]
-    @Binding var selection: Value
-    var icon: String? = nil
-    var showsTitle: Bool = true
-
-    private var currentLabel: String {
-        options.first(where: { $0.value == selection })?.label ?? ""
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if showsTitle {
-                if let icon {
-                    Image(systemName: icon)
-                        .environment(\.locale, Locale(identifier: "en"))   // 強制顯示 Aa
-                        .foregroundStyle(Color.appTextBody)
-                }
-                Text(title)
-                    .appFont(.body)
-                    .foregroundStyle(Color.appTextBody)
-                Spacer(minLength: 12)
-            }
-
-            // Menu 只包右側 → 彈窗從右邊出現
-            Menu {
-                Picker(title, selection: $selection) {
-                    ForEach(options.indices, id: \.self) { index in
-                        Text(options[index].label).tag(options[index].value)
-                    }
-                }
-                .pickerStyle(.inline)   // 原生勾勾 + 對齊
-            } label: {
-                HStack(spacing: 4) {
-                    Text(currentLabel)
-                        .appFont(.body)
-                        .foregroundStyle(Color.appTextStriking)
-                        .lineLimit(1)
-
-                    Image(systemName: "chevron.up.chevron.down")
-                        .appFont(size: 12, weight: .semibold)
-                        .foregroundStyle(Color.appTextStriking.opacity(0.6))
-                }
-                .contentShape(Rectangle())
-            }
-            .tint(Color.appTextStriking)
-        }
-        .accessibilityLabel(title)
-    }
-}
-
 // MARK: - 期間切換器（月 / 週 / 年）
 struct PeriodSwitcher: View {
     @Binding var date: Date
     let component: Calendar.Component
-    var onShift: ((Int) -> Void)? = nil
 
     // ★★ 速度／時長改這個數字（秒，越大越慢）★★
     private static let fadeDuration = 0.25
@@ -120,33 +25,28 @@ struct PeriodSwitcher: View {
         case .weekOfYear:
             guard let i = calendar.dateInterval(of: .weekOfYear, for: d) else { return "" }
             let end = i.end.addingTimeInterval(-1)
-            return "\(i.start.formatted(.dateTime.month().day())) – \(end.formatted(.dateTime.month().day()))"
+            let day = Date.FormatStyle().month().day().locale(.zh)
+            return "\(i.start.formatted(day)) – \(end.formatted(day))"
         case .year:
-            return d.formatted(.dateTime.year())
+            return d.formatted(.dateTime.year().locale(.zh))
         default:
-            return d.formatted(.dateTime.year().month())
+            return d.formatted(.dateTime.year().month().locale(.zh))
         }
     }
 
     var body: some View {
-        ZStack {
+        HStack(spacing: 8) {
+            SearchCircleButton(icon: "chevron.left", label: "上一期", size: 36) { shift(-1) }
             Text(displayedTitle)
-                .appFont(.headline)
-                .foregroundStyle(Color.appTextTitle)
+                .font(.app(.headline))
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .opacity(opacity)
-                // ★ 關鍵：綁在 opacity 上的動畫，List 重載吃不掉它
                 .animation(.easeInOut(duration: Self.fadeDuration), value: opacity)
-
-            HStack {
-                Button { shift(-1) } label: { Image(systemName: "chevron.left") }
-                Spacer()
-                Button { shift(1) } label: { Image(systemName: "chevron.right") }
-                    .disabled(isCurrent)
-            }
+                .frame(maxWidth: .infinity)
+            SearchCircleButton(icon: "chevron.right", label: "下一期", size: 36) { shift(1) }
+                .disabled(isCurrent)
         }
-        .frame(maxWidth: .infinity)
-        .buttonStyle(.borderless)
-        .tint(Color.appTextStriking)
+        .sectionRow()
         .onAppear {
             if displayedTitle.isEmpty { displayedTitle = title(for: date) }
         }
@@ -165,8 +65,6 @@ struct PeriodSwitcher: View {
 
     private func shift(_ value: Int) {
         guard let newDate = calendar.date(byAdding: component, value: value, to: date) else { return }
-
-        onShift?(value)
 
         // 日期永遠即時更新（不吞）
         selfDriven = true
@@ -396,79 +294,11 @@ extension View {
     }
 }
 
-/// 將實際 row 的位置回報給整個 section 使用，讓 ForEach 內的多列能共用一次觸發。
-struct SectionAnimationReporter: View {
-    let resetKey: AnyHashable?
-    let index: Int
-    let onActivate: () -> Void
-    @State private var hasActivated = false
-    @State private var latestFrame = CGRect.zero
-
-    init(resetKey: AnyHashable? = nil, index: Int = 0, onActivate: @escaping () -> Void) {
-        self.resetKey = resetKey
-        self.index = index
-        self.onActivate = onActivate
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .onAppear {
-                    let frame = proxy.frame(in: .global)
-                    latestFrame = frame
-                    activateIfNeeded(frame)
-                }
-                .onChange(of: proxy.frame(in: .global)) { _, frame in
-                    latestFrame = frame
-                    activateIfNeeded(frame)
-                }
-        }
-        .onChange(of: resetKey) { _, _ in
-            hasActivated = false
-            activateIfNeeded(latestFrame)
-        }
-    }
-
-    private func activateIfNeeded(_ frame: CGRect) {
-        guard frame != .zero else { return }
-        let viewport = UIScreen.main.bounds
-        let distanceFromBottom = viewport.maxY - frame.minY
-        let sectionReachedPageBottom = frame.maxY <= viewport.maxY
-        let reached260 = distanceFromBottom >= 260
-        let isDirectlyAtBottom = sectionReachedPageBottom && distanceFromBottom < 260
-
-        let shouldBeActive = reached260 || sectionReachedPageBottom
-
-        if shouldBeActive {
-            if !hasActivated {
-                let delay = isDirectlyAtBottom ? 0.0 : Double(index) * 0.25
-                if delay > 0 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                        let currentViewport = UIScreen.main.bounds
-                        let currentDist = currentViewport.maxY - latestFrame.minY
-                        if currentDist >= 260 || latestFrame.maxY <= currentViewport.maxY {
-                            hasActivated = true
-                            onActivate()
-                        }
-                    }
-                } else {
-                    hasActivated = true
-                    onActivate()
-                }
-            }
-        } else {
-            hasActivated = false
-        }
-    }
-}
-
-// MARK: - 進度條（寬度由 value 內插，從左長出）
+// MARK: - 進度條（寬度由 value 內插，從左長出；樣式同捲字「考試進度預估」）
 struct GrowBar: View, Animatable {
     /// 0...1，已乘上 GrowIn 的進度
     var value: Double
-    var tint: Color
-    var track: Color = Color.appTextBody.opacity(0.15)
-    var height: CGFloat = 6
+    var tint: Color = .themeAccent
 
     var animatableData: Double {
         get { value }
@@ -477,16 +307,14 @@ struct GrowBar: View, Animatable {
 
     var body: some View {
         GeometryReader { geo in
-            let filledWidth = geo.size.width * min(max(value, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(track)
-                Capsule()
-                    .fill(tint)
-                    // 極小比例仍以一個完整膠囊顯示，兩側都能保有正確圓角。
-                    .frame(width: filledWidth == 0 ? 0 : max(filledWidth, height), height: height)
+                Color.secondary.opacity(0.18)
+                tint.frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }
-        .frame(height: height)
+        .frame(height: 8)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
@@ -497,33 +325,87 @@ extension Double {
     }
 }
 
-// MARK: - 切換分頁的淡入淡出（比照捲字 JuanGo）
+// MARK: - 並排的數字（同捲字「進階分析」）
 
-/// 離開中分頁的畫面截圖壓在分頁列下方，在新分頁上淡出；分頁列本身不淡。
-@MainActor enum TabCrossfade {
-    static func run() {
-        // 找裝著分頁的那個視窗，不看哪個是 keyWindow（鎖定遮罩是另一個視窗）
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        // 走到這裡時 UIKit 已經選到新分頁，但畫面還沒更新：
-        // 要抓整個分頁容器「目前顯示的樣子」，抓分頁本身只會抓到還沒畫好的新分頁
-        guard let tabs = windows.lazy.compactMap({ find($0.rootViewController) }).first,
-              let picture = tabs.view.snapshotView(afterScreenUpdates: false) else { return }
-        picture.isUserInteractionEnabled = false
-        picture.frame = tabs.view.bounds
-        if let bar = tabs.view.subviews.first(where: { tabs.tabBar.isDescendant(of: $0) }) {
-            tabs.view.insertSubview(picture, belowSubview: bar)
-        } else {
-            tabs.view.addSubview(picture)
+struct StatNumber: View {
+    let value: String
+    let label: String
+    var color: Color = .primary
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(.app(.title3, .bold)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.app(.caption, .semibold)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
         }
-        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
-            picture.alpha = 0
-        } completion: { _ in picture.removeFromSuperview() }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - 交易列（摘要、帳本共用）
+
+struct TransactionRow: View {
+    let transaction: Transaction
+    /// 標題下面的小字
+    let detail: String
+
+    private var isTransfer: Bool { transaction.type == .transfer }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            LIcon(isTransfer ? "arrow.left.arrow.right" : transaction.category?.iconName ?? "questionmark.circle")
+                .foregroundStyle(Color.themeAccent).frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.app(.headline)).foregroundStyle(.primary).lineLimit(1)
+                Text(detail).font(.app(.caption)).foregroundStyle(.textSecondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(amount).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(amountColor)
+                .lineLimit(1).fixedSize()
+        }
+        .sectionRow()
+        .accessibilityElement(children: .combine)
     }
 
-    private static func find(_ vc: UIViewController?) -> UITabBarController? {
-        guard let vc else { return nil }
-        if let t = vc as? UITabBarController { return t }
-        for c in vc.children { if let t = find(c) { return t } }
-        return nil
+    private var title: String {
+        if !transaction.note.isEmpty { return transaction.note }
+        return isTransfer ? "轉帳" : transaction.category?.name ?? "未分類"
+    }
+
+    private var amount: String {
+        switch transaction.type {
+        case .expense:  "- $\(Int(transaction.amount))"
+        case .income:   "+ $\(Int(transaction.amount))"
+        case .transfer: "$\(Int(transaction.amount))"
+        }
+    }
+
+    private var amountColor: Color {
+        switch transaction.type {
+        case .expense:  .primary
+        case .income:   .themeAccent
+        case .transfer: .textSecondary
+        }
+    }
+}
+
+// MARK: - 金額輸入（數字鍵盤沒有完成鍵，輸入時右邊放一顆打勾）
+
+struct AmountField<Field: Hashable>: View {
+    let prompt: String
+    @Binding var text: String
+    var decimal = false
+    var focus: FocusState<Field?>.Binding
+    let field: Field
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField(prompt, text: $text)
+                .keyboardType(decimal ? .decimalPad : .numberPad)
+                .focused(focus, equals: field)
+            if focus.wrappedValue == field {
+                SearchCircleButton(icon: "checkmark", label: "完成輸入", size: 36) { focus.wrappedValue = nil }
+            }
+        }
     }
 }

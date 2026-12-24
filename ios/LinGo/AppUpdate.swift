@@ -92,7 +92,7 @@ struct UpdateReminders: ViewModifier {
                 }
                 if let days = AppUpdate.daysLeft, days <= 2 { expiring = true }
             }
-            .alert("有新版本",
+            .appAlert("有新版本",
                    isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }),
                    presenting: update) { latest in
                 Button("更新") { AppUpdate.install(latest.ipa) }
@@ -102,7 +102,7 @@ struct UpdateReminders: ViewModifier {
                      + (latest.notes.isEmpty ? "" : latest.notes + "\n\n")
                      + "會交給 SideInstaller 安裝。用同一個 Apple 帳號覆蓋安裝，記帳紀錄會留著；建議先匯出備份。")
             }
-            .alert("簽名快到期了", isPresented: $expiring) {
+            .appAlert("簽名快到期了", isPresented: $expiring) {
                 Button("刷新簽名") { Task { await AppUpdate.installLatest() } }
                 Button("稍後", role: .cancel) {}
             } message: {
@@ -123,24 +123,15 @@ struct UpdateSection: View {
     @State private var latest: AppUpdate.Latest?
 
     var body: some View {
-        Section {
-            if let expiry = AppUpdate.signatureExpiry {
-                SettingsInfoRow(
-                    title: "簽名到期",
-                    value: "\(expiry.formatted(date: .abbreviated, time: .omitted))，剩 \(max(AppUpdate.daysLeft ?? 0, 0)) 天"
-                )
+        SectionBox(header: "更新", footer: "由 SideInstaller 重新安裝最新版。") {
+            VStack(spacing: 0) {
+                if let expiry = AppUpdate.signatureExpiry {
+                    LabeledContent("簽名到期", value: "\(expiry.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: .zh)))，剩 \(max(AppUpdate.daysLeft ?? 0, 0)) 天").sectionRow()
+                    Divider()
+                }
+                SettingsButton(buttonTitle) { Task { await AppUpdate.installLatest() } }
             }
-
-            Button(buttonTitle) {
-                Task { await AppUpdate.installLatest() }
-            }
-        } header: {
-            Text("更新")
-        } footer: {
-            Text("由 SideInstaller 重新安裝最新版。")
-                .appFont(.footnote)
         }
-        .listRowBackground(Color.appCard)
         .task { latest = await AppUpdate.latest() }
     }
 

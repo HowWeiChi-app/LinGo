@@ -3,24 +3,36 @@ import SwiftData
 
 @main
 struct LinGoApp: App {
+    @State private var settings = AppSettings.shared
 
     init() {
-        // 導覽列 / 分段選擇器 / 分頁列的字體與顏色（依使用者選擇）
-        AppFontStyle.current.applyUIKitAppearance()
-
-        // 冷啟動時，若手札體 / 宋體還沒就緒就向系統啟用，完成後自動重新套用
-        AppFontStyle.prepareOnLaunch()
+        AppFont.shared.applyAppearance()   // before the first screen, so its navigation titles pick it up
     }
 
     var body: some Scene {
         WindowGroup {
-            AppRootView()
+            ZStack {
+                AppRootView()
+                FontLoadingMask()
+            }
+            .dynamicTypeSize(...AppFont.largestSize)   // 字再大會擠壞固定高度的按鈕
+            .environment(settings)
+            .tint(settings.theme.accent)
+            .fontDesign(settings.fontDesign)
+            .font(.app(.body))
+            .task { AppFont.shared.prepare(); AppFont.shared.applyAppearance() }
+            .onChange(of: settings.fontStyle) { AppFont.shared.styleChanged() }
+            .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in AppFont.shared.styleChanged() }
+            .onChange(of: settings.themeID) { AppFont.shared.applyAppearance() }
+            .preferredColorScheme(settings.colorScheme)
+            .environment(\.locale, .zh)
         }
         .modelContainer(DataController.shared)
     }
 }
 
 private struct AppRootView: View {
+    @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var security = SecurityManager.shared
 
@@ -29,39 +41,31 @@ private struct AppRootView: View {
     @State private var previousPhase: ScenePhase = .active
 
     var body: some View {
-        Group {
+        ZStack {
+            settings.theme.background.ignoresSafeArea()
+            PaperGrainView().ignoresSafeArea()
             // 主內容（資料就緒後顯示 MainTabs）
             if let modelContainer {
                 MainTabs()
                     .modelContainer(modelContainer)
                     .modifier(UpdateReminders())   // 新版與簽名到期提醒（鎖定畫面蓋在它上面）
-            } else {
-                VStack(spacing: 16) {
-                    if let storeError {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text("無法開啟帳本資料")
-                            .font(.headline)
-                        Text(storeError)
-                            .font(.footnote)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                        Button("重新嘗試", action: loadStore)
-                            .buttonStyle(.borderedProminent)
-                    } else {
-                        ProgressView("正在開啟帳本…")
-                    }
+            } else if let storeError {
+                VStack(spacing: 18) {
+                    EmptyState("無法開啟帳本資料", icon: "exclamationmark.triangle.fill", message: storeError)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("重新嘗試", action: loadStore)
+                        .buttonStyle(PillButtonStyle(fill: .themeAccent, foreground: .onAccent, glass: true))
                 }
-                .padding(24)
+                .padding(.horizontal, 18)
+                .readableColumn()
+            } else {
+                ProgressView { Text("正在開啟帳本…").font(.app(.subheadline)).foregroundStyle(.textSecondary) }
             }
         }
-        .appFontEnvironment()   // 全域字體（含「粗體文字」輔助功能設定）
         .task(loadStore)
 
         // 冷啟動：若已啟用鎖且未解鎖，立刻遮住並驗證
         .onAppear {
-            AppearanceMode.apply()
             Reminders.sync()
             if security.isBiometricLockEnabled && !security.isUnlocked {
                 LockOverlayManager.shared.show()
@@ -75,8 +79,7 @@ private struct AppRootView: View {
 
             switch newPhase {
             case .active:
-                // 字體若還沒就緒（例如剛下載完），回到前景再確認一次
-                AppFontStyle.prepareOnLaunch()
+                AppFont.shared.prepare()   // 上次沒網路、字體沒下載成功的話再試一次
                 Reminders.sync()
 
                 if security.isBiometricLockEnabled && !security.isUnlocked {
@@ -126,20 +129,13 @@ private struct AppRootView: View {
     }
 }
 
+enum AppTab: Hashable { case summary, ledger, add, analytics, settings }
+
 struct MainTabs: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
 
-    private enum Tabs: Hashable {
-        case summary, ledger, add, analytics, settings
-    }
-
-    @State private var selectedTab: Tabs = .summary
-
-    // 分頁列只放圖示、不放文字（比照捲字 JuanGo）；名稱仍會由 VoiceOver 唸出
-    private func tabIcon(_ title: String, _ symbol: String) -> some View {
-        Image(systemName: symbol).accessibilityLabel(title)
-    }
+    @State private var tab: AppTab = .summary
 
     // MARK: - 預設分類種子
 
@@ -165,50 +161,29 @@ struct MainTabs: View {
     ]
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.appBackground
-                .ignoresSafeArea()
-
-            // 切換分頁時舊畫面淡出、新畫面淡入
-            TabView(selection: Binding(get: { selectedTab }, set: { new in
-                if new != selectedTab { TabCrossfade.run() }
-                selectedTab = new
-            })) {
-
-                // 各分頁內容維持原本的 appCard tint；外層的 tint 只用在分頁列選取色
-                Tab(value: Tabs.summary) {
-                    SummaryTab().tint(Color.appCard)
-                } label: { tabIcon("摘要", "house.fill") }
-
-                Tab(value: Tabs.ledger) {
-                    LedgerTab().tint(Color.appCard)
-                } label: { tabIcon("帳本", "book.closed.fill") }
-
-                Tab(value: Tabs.add) {
-                    RecordTab().tint(Color.appCard)
-                } label: { tabIcon("記帳", "plus.circle.fill") }
-
-                Tab(value: Tabs.analytics) {
-                    AnalyticsTab().tint(Color.appCard)
-                } label: { tabIcon("分析", "chart.bar.fill") }
-
-                Tab(value: Tabs.settings) {
-                    SettingsTab().tint(Color.appCard)
-                } label: { tabIcon("設定", "gearshape.fill") }
-            }
-            .tint(Color.appTextStriking)
-            .tabBarMinimizeBehavior(.never)   // 分頁列固定顯示完整大小
-            .onAppear {
-                Self.preloadDefaultData(in: modelContext)
+        TabView(selection: $tab) {
+            // 系統分頁列，只換圖示（TabBar.swift）；順序要和 TabIcons.order 一致
+            Tab(value: AppTab.summary) { SummaryTab() } label: { TabIcons.image("house.fill").accessibilityLabel("摘要") }
+            Tab(value: AppTab.ledger) { LedgerTab() } label: { TabIcons.image("book.closed.fill").accessibilityLabel("帳本") }
+            Tab(value: AppTab.add) { RecordTab() } label: { TabIcons.image("plus.circle.fill").accessibilityLabel("記帳") }
+            Tab(value: AppTab.analytics) { AnalyticsTab() } label: { TabIcons.image("chart.bar.fill").accessibilityLabel("分析") }
+            Tab(value: AppTab.settings) { SettingsTab() } label: { TabIcons.image("gearshape.fill").accessibilityLabel("設定") }
+        }
+        // 頁面直接切換，不淡入淡出。只關「換分頁」這一下：不指定 value 會把五個分頁裡所有的動畫都關掉
+        .transaction(value: tab) { $0.animation = nil }
+        .background(TabBarStyler())
+        .tint(Color.themeAccent)
+        .tabBarMinimizeBehavior(.never)   // 分頁列固定顯示完整大小
+        .onAppear {
+            Self.preloadDefaultData(in: modelContext)
+            RecurringService.processDueTransactions(in: modelContext)
+            try? CSVExportService.ensureFolder()                       // 讓「檔案」App 看得到資料夾
+            CSVExportService.runAutoExportIfNeeded(in: modelContext)   // 自動匯出
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
                 RecurringService.processDueTransactions(in: modelContext)
-                try? CSVExportService.ensureFolder()                       // 讓「檔案」App 看得到資料夾
-                CSVExportService.runAutoExportIfNeeded(in: modelContext)   // 自動匯出
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    RecurringService.processDueTransactions(in: modelContext)
-                    CSVExportService.runAutoExportIfNeeded(in: modelContext)
-                }
+                CSVExportService.runAutoExportIfNeeded(in: modelContext)
             }
         }
     }

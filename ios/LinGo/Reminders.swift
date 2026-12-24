@@ -103,32 +103,27 @@ struct ReminderSettings: View {
     var body: some View {
         let blocked = isOn && NotificationAccess.shared.denied
 
-        Form {
-            Section {
-                Toggle(isOn: $isOn) {
-                    Text("每日提醒").foregroundStyle(Color.appTextBody)
-                }
-                .tint(Color.appTextStriking)
-
-                if isOn {
-                    DatePicker("提醒時間", selection: time, displayedComponents: .hourAndMinute)
-                        .appFont(.body)
-                        .foregroundStyle(Color.appTextBody)
-                }
-
-                if blocked {
-                    Button("開啟系統設定") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionBox(footer: blocked ? "通知未開啟，收不到提醒。" : "今天記過帳就不提醒。") {
+                    VStack(spacing: 0) {
+                        Toggle("每日提醒", isOn: $isOn).sectionRow()
+                        if isOn {
+                            Divider()
+                            AppDateRow(title: "提醒時間", date: time, time: true).sectionRow()
+                        }
+                        if blocked {
+                            Divider()
+                            SettingsButton("開啟系統設定") {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                        }
                     }
-                    .foregroundStyle(Color.appTextStriking)
                 }
-            } footer: {
-                Text(blocked ? "通知未開啟，收不到提醒。" : "今天記過帳就不提醒。")
-                    .appFont(.footnote)
             }
-            .listRowBackground(Color.appCard)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
-        .themedForm()
+        .themedBackground(title: "每日提醒")
         .navigationTitle("每日提醒")
         .onChange(of: isOn) { _, _ in Reminders.sync() }
         .onChange(of: minutes) { _, _ in Reminders.sync() }

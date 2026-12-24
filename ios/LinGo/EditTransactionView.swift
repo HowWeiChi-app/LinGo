@@ -21,7 +21,7 @@ struct EditTransactionView: View {
     @State private var isRecurring: Bool
     @State private var recurrence: RecurrenceType
 
-    @FocusState private var amountFocused: Bool
+    @FocusState private var focusedField: TransactionField?
 
     init(transaction: Transaction) {
         self.transaction = transaction
@@ -45,134 +45,31 @@ struct EditTransactionView: View {
         return true
     }
 
-    // MARK: 帳戶標籤（依交易類型）
-
-    private var fromAccountLabel: String {
-        switch type {
-        case .transfer: return "轉出帳戶"
-        case .income:   return "入帳帳戶"
-        case .expense:  return "支付帳戶"
-        }
-    }
-
-    // MARK: 選單選項
-
-    private var categoryOptions: [(label: String, value: Category?)] {
-        var options: [(label: String, value: Category?)] = [(label: "未分類", value: nil)]
-        options += categories
-            .filter { $0.isExpense == (type == .expense) }
-            .map { (label: $0.name, value: Optional($0)) }
-        return options
-    }
-
-    private var accountOptions: [(label: String, value: Account?)] {
-        var options: [(label: String, value: Account?)] = [(label: "請選擇帳戶", value: nil)]
-        options += accounts.map { (label: $0.name, value: Optional($0)) }
-        return options
-    }
-
-    private var recurrenceOptions: [(label: String, value: RecurrenceType)] {
-        RecurrenceType.allCases
-            .filter { $0 != .none }
-            .map { (label: $0.rawValue, value: $0) }
-    }
-
     var body: some View {
         NavigationStack {
-            Form {
-                Section("交易類型") {
-                    // 分段選擇器是 UIKit 元件，字體由 applyUIKitAppearance 設定
-                    Picker("交易類型", selection: $type) {
-                        ForEach(TransactionType.allCases, id: \.self) { t in
-                            Text(t.rawValue).tag(t)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                .listRowBackground(Color.appCard)
-
-                Section("金額") {
-                    HStack {
-                        Text("$").appFont(.title).bold().foregroundStyle(Color.appTextTitle)
-                        TextField("0", text: $amountString)
-                            .appFont(.title2)
-                            .focused($amountFocused)
-#if os(iOS)
-                            .keyboardType(.numberPad)
-#endif
-                        if amountFocused {
-                            KeyboardDismissCheckmark { amountFocused = false }
-                        }
-                    }
-                }
-                .listRowBackground(Color.appCard)
-
-                Section("主要資訊") {
-                    if type != .transfer {
-                        AppMenuPicker(
-                            title: "分類",
-                            options: categoryOptions,
-                            selection: $category
-                        )
-                    }
-
-                    AppMenuPicker(
-                        title: fromAccountLabel,
-                        options: accountOptions,
-                        selection: $fromAccount
-                    )
-
-                    if type == .transfer {
-                        AppMenuPicker(
-                            title: "轉入帳戶",
-                            options: accountOptions,
-                            selection: $toAccount
-                        )
-                    }
-                }
-                .listRowBackground(Color.appCard)
-
-                Section("詳細資訊") {
-                    DatePicker("交易時間", selection: $date)
-                        .appFont(.body)
-                    TextField("商店名稱", text: $note)
-                    TextField("備註", text: $tagsString)
-                    Toggle("設為訂閱", isOn: $isRecurring)
-                    if isRecurring {
-                        AppMenuPicker(
-                            title: "重複週期",
-                            options: recurrenceOptions,
-                            selection: $recurrence
-                        )
-                    }
-                }
-                .listRowBackground(Color.appCard)
+            ScrollView {
+                TransactionFields(type: $type, amount: $amountString, category: $category,
+                                  fromAccount: $fromAccount, toAccount: $toAccount,
+                                  date: $date, note: $note, tags: $tagsString,
+                                  isRecurring: $isRecurring, recurrence: $recurrence,
+                                  categories: categories, accounts: accounts, focus: $focusedField)
+                    .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
+            .scrollDismissesKeyboard(.immediately)
+            .themedBackground()
             .navigationTitle("編輯交易")
             .navigationBarTitleDisplayMode(.inline)
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
+            .ownLeadingButton(icon: "xmark", label: "取消") { dismiss() }
+            .ownBarItems(canSave ? [OwnBarButton(title: "儲存", icon: "checkmark") { save() }] : [], back: false)
             .onChange(of: type) { _, newType in
                 if newType == .transfer { category = nil }
                 else if category?.isExpense != (newType == .expense) { category = nil }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(Color.appTextStriking)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("儲存") { save() }
-                        .foregroundStyle(Color.appTextStriking)
-                        .disabled(!canSave)
-                }
-            }
         }
-        .tint(Color.appTextStriking)   // 蓋掉從 TabView 繼承的 appCard tint
     }
 
     private func save() {
-        guard let amount = Double(amountString), let from = fromAccount else { return }
+        guard canSave, let amount = Double(amountString), let from = fromAccount else { return }
 
         // 1. 還原舊交易對餘額的影響
         transaction.revertBalanceEffect()

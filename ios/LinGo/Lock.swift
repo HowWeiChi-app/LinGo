@@ -85,11 +85,11 @@ final class LockOverlayManager {
         else { return }
 
         let controller = UIHostingController(rootView: LockScreenView())
-        controller.view.backgroundColor = UIColor(Color.appBackground)
+        controller.view.backgroundColor = UIColor(AppSettings.shared.theme.background)
 
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert + 1          // 高於 sheet / alert
-        w.overrideUserInterfaceStyle = AppearanceMode.current.style
+        w.overrideUserInterfaceStyle = UIUserInterfaceStyle(AppSettings.shared.colorScheme)
         w.rootViewController = controller
         w.makeKeyAndVisible()
         window = w
@@ -108,35 +108,23 @@ struct LockScreenView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            // 獨立的視窗，沒有導覽列：只鋪底色和紙紋，不套 themedBackground
+            AppSettings.shared.theme.background.ignoresSafeArea()
+            PaperGrainView().ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                Image(systemName: "lock.fill")
-                    .appFont(.system(size: 56))
-                    .foregroundStyle(Color.appTextStriking)
-
-                Text("已鎖定")
-                    .appFont(.title2).bold()
-                    .foregroundStyle(Color.appTextTitle)
-
-                Text("請驗證身分以繼續使用")
-                    .appFont(.subheadline)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-
-                Button {
-                    security.authenticateUser()
-                } label: {
-                    Label("解鎖", systemImage: "faceid")
-                        .appFont(.headline)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 12)
+            VStack(spacing: 18) {
+                LIcon("lock.fill").font(.app(size: 56)).foregroundStyle(Color.themeAccent)
+                VStack(spacing: 6) {
+                    Text("已鎖定").font(.app(.title2, .bold))
+                    Text("請驗證身分以繼續使用").font(.app(.subheadline)).foregroundStyle(.textSecondary)
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .tint(Color.appTextStriking)
+                Button("解鎖", pulso: "faceid") { security.authenticateUser() }
+                    .buttonStyle(PillButtonStyle(fill: .themeAccent, foreground: .onAccent, glass: true))
+                    .frame(maxWidth: 220)
             }
             .padding()
         }
+        .dynamicTypeSize(...AppFont.largestSize)
         // 驗證改由 App 層（冷啟動 / 從背景返回）統一觸發，
         // 這裡不再自動驗證，只保留手動「解鎖」按鈕，避免背景顯示遮罩時亂跳。
     }

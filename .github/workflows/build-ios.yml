@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # App 最低版本是 iOS 27，需要 Xcode 27 以上
+      # App 最低版本是 iOS 26，但用到 iOS 27 的 API，需要 Xcode 27 以上
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable

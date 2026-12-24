@@ -38,8 +38,9 @@
 
 ## 設計
 
-- 以原生 SwiftUI 元件為主（List、TabView），圖表有進場和切換動畫
-- 圖示使用 Apple 的 SF Symbols
+- 和捲字 JuanGo 同一套設計：元件、主題色、字體、間距都從捲字的程式碼搬過來，不另外發明寫法
+- 卡片是細墨線外框加硬陰影，頁面底色有一層紙紋；導覽列按鈕、選單和分頁列用 Liquid Glass
+- 圖示使用 Apple 的 SF Symbols；空白畫面的插圖和捲字共用
 
 ## 專案結構
 
@@ -55,7 +56,7 @@
 
 ## 安裝
 
-需求：iOS 27、Xcode 27。
+需求：iOS 26 以上；編譯需要 Xcode 27。
 
 沒有簽名的安裝檔和側載步驟在 [GitHub Releases](https://github.com/HowWeiChi-app/LinGo/releases)。自己編譯：用 Xcode 打開 `ios/LinGo.xcodeproj`，在 Signing & Capabilities 換成自己的 Team，執行到 iPhone 或模擬器。
 

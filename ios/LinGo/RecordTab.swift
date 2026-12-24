@@ -30,10 +30,7 @@ struct RecordTab: View {
 
     // MARK: 鍵盤聚焦控制
 
-    private enum Field: Hashable {
-        case amount, note, tags
-    }
-    @FocusState private var focusedField: Field?
+    @FocusState private var focusedField: TransactionField?
 
     // MARK: 儲存條件
 
@@ -46,16 +43,6 @@ struct RecordTab: View {
                 && selectedFromAccount != selectedToAccount
         } else {
             return selectedFromAccount != nil
-        }
-    }
-
-    // MARK: 帳戶標籤（依交易類型）
-
-    private var fromAccountLabel: String {
-        switch transactionType {
-        case .transfer: return "轉出帳戶"
-        case .income:   return "入帳帳戶"
-        case .expense:  return "支付帳戶"
         }
     }
 
@@ -72,141 +59,23 @@ struct RecordTab: View {
         return pool.first { $0.name == "餐費" } ?? pool.first
     }
 
-    // MARK: 選單選項
-
-    private var categoryOptions: [(label: String, value: Category?)] {
-        var options: [(label: String, value: Category?)] = [(label: "未分類", value: nil)]
-        options += categories
-            .filter { $0.isExpense == (transactionType == .expense) }
-            .map { (label: $0.name, value: Optional($0)) }
-        return options
-    }
-
-    private var accountOptions: [(label: String, value: Account?)] {
-        var options: [(label: String, value: Account?)] = [(label: "請選擇帳戶", value: nil)]
-        options += accounts.map { (label: $0.name, value: Optional($0)) }
-        return options
-    }
-
-    private var recurrenceOptions: [(label: String, value: RecurrenceType)] {
-        RecurrenceType.allCases
-            .filter { $0 != .none }
-            .map { (label: $0.rawValue, value: $0) }
-    }
-
     // MARK: Body
 
     var body: some View {
         NavigationStack {
-            Form {
-
-                // MARK: 交易類型
-
-                Section("交易類型") {
-                    // 分段選擇器是 UIKit 元件，字體由 applyUIKitAppearance 設定
-                    Picker("交易類型", selection: $transactionType) {
-                        ForEach(TransactionType.allCases, id: \.self) { type in
-                            Text(type.rawValue).tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                .listRowBackground(Color.appCard)
-
-                // MARK: 金額
-
-                Section("金額") {
-
-                    HStack {
-                        Text("$")
-                            .appFont(.title)
-                            .bold()
-                            .foregroundStyle(Color.appTextTitle)
-
-                        TextField("0", text: $amountString)
-                            .appFont(.title2)
-                            .focused($focusedField, equals: .amount)
-#if os(iOS)
-                            .keyboardType(.numberPad)
-#endif
-
-                        if focusedField == .amount {
-                            KeyboardDismissCheckmark { focusedField = nil }
-                        }
-                    }
-                }
-                .listRowBackground(Color.appCard)
-
-                // MARK: 財務對接
-
-                Section("主要資訊") {
-
-                    // 轉帳不需要分類
-                    if transactionType != .transfer {
-                        AppMenuPicker(
-                            title: "分類",
-                            options: categoryOptions,
-                            selection: $selectedCategory
-                        )
-                    }
-
-                    AppMenuPicker(
-                        title: fromAccountLabel,
-                        options: accountOptions,
-                        selection: $selectedFromAccount
-                    )
-
-                    if transactionType == .transfer {
-                        AppMenuPicker(
-                            title: "轉入帳戶",
-                            options: accountOptions,
-                            selection: $selectedToAccount
-                        )
-                    }
-                }
-                .listRowBackground(Color.appCard)
-
-                // MARK: 進階詳細資訊
-
-                Section("詳細資訊") {
-
-                    DatePicker("交易時間", selection: $transactionDate)
-                        .appFont(.body)
-
-                    TextField("商店名稱", text: $noteString)
-                        .focused($focusedField, equals: .note)
-                        .submitLabel(.done)
-
-                    TextField("備註", text: $tagsString)
-                        .focused($focusedField, equals: .tags)
-                        .submitLabel(.done)
-
-                    Toggle("設為訂閱", isOn: $isRecurring)
-
-                    if isRecurring {
-                        AppMenuPicker(
-                            title: "重複週期",
-                            options: recurrenceOptions,
-                            selection: $recurrence
-                        )
-                    }
-                }
-                .listRowBackground(Color.appCard)
+            ScrollView {
+                TransactionFields(type: $transactionType, amount: $amountString, category: $selectedCategory,
+                                  fromAccount: $selectedFromAccount, toAccount: $selectedToAccount,
+                                  date: $transactionDate, note: $noteString, tags: $tagsString,
+                                  isRecurring: $isRecurring, recurrence: $recurrence,
+                                  categories: categories, accounts: accounts, focus: $focusedField)
+                    .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
+            .scrollDismissesKeyboard(.immediately)
+            .scrollsToTopOnReselect(.add)
             .navigationTitle("記帳")
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
-            .onSubmit { focusedField = nil }
-
-            // MARK: Toolbar
-
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("儲存") { saveTransaction() }
-                        .foregroundStyle(Color.appTextStriking)
-                        .disabled(!canSave)
-                }
-            }
+            .themedBackground(title: "記帳", tabRoot: true)
+            .ownBarItems(canSave ? [OwnBarButton(title: "儲存", icon: "checkmark", showsTitle: true) { saveTransaction() }] : [], back: false)
 
             // MARK: 預設值
 
@@ -227,7 +96,6 @@ struct RecordTab: View {
                 }
             }
         }
-        .tint(Color.appTextStriking)   // 蓋掉從 TabView 繼承的 appCard tint
     }
 
     // MARK: 清掉已刪除的選取
@@ -252,11 +120,10 @@ struct RecordTab: View {
         focusedField = nil
 
         guard
+            canSave,
             let amount = Double(amountString),
             let fromAccount = selectedFromAccount
         else { return }
-
-        if transactionType == .transfer, selectedToAccount == nil { return }
 
         let tags = tagsString
             .components(separatedBy: ",")

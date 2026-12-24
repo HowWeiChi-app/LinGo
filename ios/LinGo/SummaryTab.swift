@@ -18,55 +18,51 @@ struct SummaryTab: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                // MARK: 零用錢倒數（有零用錢訂閱才顯示，不受月份切換影響）
-                if let countdown = AllowanceCountdown(transactions: transactions, now: now) {
-                    Section("零用錢倒數") {
-                        allowanceSummary(countdown)
-                            .listRowBackground(Color.appCard)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // 有零用錢訂閱才顯示，不受月份切換影響
+                    if let countdown = AllowanceCountdown(transactions: transactions, now: now) {
+                        SectionBox(header: "零用錢倒數", verticalPadding: 14) { allowanceSummary(countdown) }
                     }
-                }
-
-                // MARK: 1. 月份切換、消費總額、預算（同一張卡片）
-                Section("消費與預算") {
-                    PeriodSwitcher(date: $selectedMonth, component: .month)
-                        .listRowBackground(Color.appCard)
-                        .listRowSeparator(.hidden)
-
-                    FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
-                        monthSummary(for: month)
+                    SectionBox(header: "消費與預算") {
+                        VStack(alignment: .leading, spacing: 0) {
+                            PeriodSwitcher(date: $selectedMonth, component: .month)
+                            Divider()
+                            FadeSwap(selectedMonth, duration: Self.monthFadeDuration) { month in
+                                monthSummary(for: month)
+                            }
+                            .padding(.vertical, 12)
+                        }
                     }
-                    .listRowBackground(Color.appCard)
-                }
-
-                // MARK: 2. 資產淨值摘要
-                Section("資產淨值") {
-                    netWorthSummary
-                        .listRowBackground(Color.appCard)
-                }
-
-                // MARK: 3. 最近交易紀錄
-                Section("最近交易紀錄") {
-                    if transactions.isEmpty {
-                        Text("暫無交易明細，點擊下方「記帳」開始")
-                            .appFont(.footnote)
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 20)
-                            .listRowBackground(Color.appCard)
-                    } else {
-                        ForEach(transactions.prefix(5)) { transaction in
-                            recentTransactionRow(transaction)
-                                .listRowBackground(Color.appCard)
+                    SectionBox(header: "資產淨值", verticalPadding: 14) {
+                        HStack(alignment: .top, spacing: 8) {
+                            StatNumber(value: "$\(Int(calculateTotalAssets()))", label: "總資產")
+                            StatNumber(value: "$\(Int(calculateTotalLiabilities()))", label: "總負債")
+                            StatNumber(value: "$\(Int(calculateNetWorth()))", label: "淨值", color: .themeAccent)
+                        }
+                    }
+                    SectionBox(header: "最近交易紀錄") {
+                        if transactions.isEmpty {
+                            EmptyState("暫無交易明細", icon: "tray", message: "點擊下方「記帳」開始。")
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(Array(transactions.prefix(5).enumerated()), id: \.element.id) { i, t in
+                                    if i > 0 { Divider().padding(.leading, 42) }
+                                    TransactionRow(transaction: t, detail: t.date.formatted(
+                                        Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .zh)))
+                                }
+                            }
                         }
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
+                .hingeCentered()
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(.compact)
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
+            .scrollsToTopOnReselect(.summary)
             .navigationTitle("摘要")
+            .themedBackground(title: "摘要", tabRoot: true)
             .onAppear { now = Date() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { now = Date() }
@@ -79,27 +75,27 @@ struct SummaryTab: View {
         }
     }
 
-    // MARK: - 零用錢倒數內容
+    // MARK: - 零用錢倒數內容（版面同捲字的考試倒數）
 
     private func allowanceSummary(_ countdown: AllowanceCountdown) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Group {
-                if countdown.daysLeft > 0 {
-                    Text("距離下次發零用錢還有 \(countdown.daysLeft) 天，每天平均還能花 $\(Int(countdown.dailyAmount))")
-                } else {
-                    Text("今天發零用錢，今天還能花 $\(Int(countdown.dailyAmount))")
+        HStack(spacing: 16) {
+            VStack(spacing: 0) {
+                Text("\(countdown.daysLeft)").font(.app(size: 34, .bold)).monospacedDigit().foregroundStyle(Color.themeAccent)
+                Text("天").font(.app(.caption, .bold)).foregroundStyle(.textSecondary)
+            }
+            .frame(minWidth: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(countdown.daysLeft > 0
+                     ? "距離下次發零用錢還有 \(countdown.daysLeft) 天，每天平均還能花 $\(Int(countdown.dailyAmount))"
+                     : "今天發零用錢，今天還能花 $\(Int(countdown.dailyAmount))")
+                    .font(.app(.headline)).fixedSize(horizontal: false, vertical: true)
+                if countdown.remaining < 0 {
+                    Text("本期已超支 $\(Int(-countdown.remaining))").font(.app(.caption)).foregroundStyle(.red)
                 }
             }
-            .appFont(.title2, weight: .bold)
-            .foregroundStyle(Color.appTextTitle)
-
-            if countdown.remaining < 0 {
-                Text("本期已超支 $\(Int(-countdown.remaining))")
-                    .appFont(.caption)
-                    .foregroundStyle(Color.appTextStriking)
-            }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 消費總額與預算內容（依指定月份）
@@ -110,114 +106,21 @@ struct SummaryTab: View {
         let percent = total > 0 ? spent / total : 0
         let left = Int(total) - Int(spent)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("NT$ \(Int(spent))")
-                .appFont(.largeTitle)
-                .foregroundStyle(Color.appTextTitle)
-
-            HStack(spacing: 12) {
-                // 月份換了（看不見時）→ GrowIn 重新由 0 長出，淡入時同步成長
-                GrowIn(trigger: AnyHashable(month)) {
-                    GrowBar(
-                        value: min(max(percent, 0), 1) * $0,
-                        tint: Color.appTextStriking,
-                        height: 9
-                    )
-                }
-
-                Text("\(Int(percent * 100))%")
-                    .appFont(.subheadline)
-                    .bold()
-                    .foregroundStyle(Color.appTextStriking)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("NT$ \(Int(spent))").font(.app(size: 40, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Text("已用 \(Int(percent * 100))%").font(.app(.subheadline)).foregroundStyle(.textSecondary).monospacedDigit()
             }
-
+            // 月份換了（看不見時）→ GrowIn 重新由 0 長出，淡入時同步成長
+            GrowIn(trigger: AnyHashable(month)) {
+                GrowBar(value: min(max(percent, 0), 1) * $0)
+            }
             HStack {
                 Text("總預算 $\(Int(total))")
                 Spacer()
-                Text(left >= 0 ? "剩餘 $\(left)" : "超支 $\(-left)")
+                Text(left >= 0 ? "剩餘 $\(left)" : "超支 $\(-left)").foregroundStyle(left >= 0 ? Color.textSecondary : .red)
             }
-            .appFont(.caption)
-            .foregroundStyle(Color.appTextBody.opacity(0.7))
-        }
-        .padding(.vertical, 4)
-    }
-
-    // MARK: - 資產淨值內容
-
-    private var netWorthSummary: some View {
-        HStack(spacing: 15) {
-            VStack(alignment: .leading) {
-                Text("總資產")
-                    .appFont(.caption2)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                Text("$\(Int(calculateTotalAssets()))")
-                    .appFont(.subheadline).bold()
-                    .foregroundStyle(Color.appTextTitle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Divider()
-
-            VStack(alignment: .leading) {
-                Text("總負債")
-                    .appFont(.caption2)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                Text("$\(Int(calculateTotalLiabilities()))")
-                    .appFont(.subheadline).bold()
-                    .foregroundStyle(Color.appTextStriking)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Divider()
-
-            VStack(alignment: .leading) {
-                Text("淨值")
-                    .appFont(.caption2)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                Text("$\(Int(calculateNetWorth()))")
-                    .appFont(.subheadline).bold()
-                    .foregroundStyle(Color.appTextStriking)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, 4)
-    }
-
-    // MARK: - 最近交易單列
-
-    private func recentTransactionRow(_ transaction: Transaction) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(transaction.type == .transfer ? "轉帳" : displayMerchantName(for: transaction))
-                    .appFont(.headline)
-                    .foregroundStyle(Color.appTextTitle)
-                Text(transaction.date.formatted(date: .abbreviated, time: .shortened))
-                    .appFont(.caption2)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-            }
-
-            Spacer()
-
-            Text(amountText(transaction))
-                .appFont(.headline, weight: .bold)
-                .foregroundStyle(amountColor(transaction))
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func amountText(_ t: Transaction) -> String {
-        switch t.type {
-        case .expense:  return "- $\(Int(t.amount))"
-        case .income:   return "+ $\(Int(t.amount))"
-        case .transfer: return " $\(Int(t.amount))"
-        }
-    }
-
-    private func amountColor(_ t: Transaction) -> Color {
-        switch t.type {
-        case .expense:  return Color.appTextTitle
-        case .income:   return Color.appTextStriking
-        case .transfer: return Color.appTextBody
+            .font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
         }
     }
 
@@ -250,10 +153,4 @@ struct SummaryTab: View {
     private func calculateNetWorth() -> Double {
         calculateTotalAssets() - calculateTotalLiabilities()
     }
-}
-
-// MARK: - 顯示商店名稱
-
-private func displayMerchantName(for transaction: Transaction) -> String {
-    transaction.note.isEmpty ? (transaction.category?.name ?? "未分類") : transaction.note
 }

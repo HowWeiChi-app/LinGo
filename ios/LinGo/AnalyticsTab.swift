@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import Charts
 
 // MARK: - 統計輔助結構
  
@@ -17,8 +16,8 @@ struct CategoryReportItem: Identifiable {
 
 /// 分類佔比的配色，不用分類自己的顏色：金額最高的用主題主色，其餘是固定的莫蘭迪色。
 private func categoryTint(rank: Int, count: Int) -> Color {
-    let tints = [ThemeStore.shared.theme.swatchAccent] + [
-        "#D39A6A", "#7F9583", "#6F819B", "#C47F78", "#94789A", "#B5A47A", "#F1E4DD"
+    let tints = [Color.themeAccent] + [
+        0xD39A6A, 0x7F9583, 0x6F819B, 0xC47F78, 0x94789A, 0xB5A47A, 0xF1E4DD
     ].map { Color(hex: $0) }
     // 超過 8 類就循環；最後一塊會接回第一塊，避免兩塊同色相鄰
     let wraps = rank > 0 && rank == count - 1 && rank % tints.count == 0
@@ -27,7 +26,7 @@ private func categoryTint(rank: Int, count: Int) -> Color {
 
 // MARK: - 分類圓餅圖
 
-/// 從 12 點鐘方向逆時針展開；自訂 Shape 讓展開方向與點選範圍一致。
+/// 從 12 點鐘方向逆時針展開；自訂 Shape 讓展開方向與點選範圍一致。墨線外框和硬陰影同捲字的 ScoreRing。
 private struct CategoryPieChart: View {
     let items: [CategoryReportItem]
     let total: Double
@@ -50,7 +49,12 @@ private struct CategoryPieChart: View {
                     height: side
                 )
 
+                let width = side / 2 * (1 - CategoryPieSlice.hole)
+
                 ZStack {
+                    Circle().stroke(Color.inkShadow, lineWidth: width + 2).padding(width / 2).offset(x: 1.5, y: 2)
+                    Circle().stroke(Color.cardFill, lineWidth: width).padding(width / 2)
+                    Circle().stroke(Color.secondary.opacity(0.12), lineWidth: width).padding(width / 2)
                     ForEach(items.indices, id: \.self) { index in
                         let start = items[..<index].reduce(0) { $0 + $1.totalAmount / total }
                         let end = start + items[index].totalAmount / total
@@ -63,7 +67,7 @@ private struct CategoryPieChart: View {
                         .overlay(
                             // 色塊之間用卡片色細線隔開
                             CategoryPieSlice(startFraction: start, endFraction: end, progress: progress)
-                                .stroke(Color.appCard, lineWidth: 2)
+                                .stroke(Color.cardFill, lineWidth: 2)
                         )
                         .opacity(selectedItemID == nil || selectedItemID == items[index].id ? 1 : 0.35)
                         .contentShape(CategoryPieSlice(
@@ -78,14 +82,19 @@ private struct CategoryPieChart: View {
                         }
                     }
 
-                    VStack(spacing: 4) {
+                    Circle().strokeBorder(Color.inkOutline, lineWidth: 1.5).allowsHitTesting(false)
+                    Circle().strokeBorder(Color.inkOutline, lineWidth: 1.5).padding(width).allowsHitTesting(false)
+
+                    VStack(spacing: 1) {
                         Text(selectedItem == nil ? "總支出" : selectedItem!.categoryName)
-                            .appFont(.caption)
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
+                            .font(.app(.caption, .semibold))
+                            .foregroundStyle(.textSecondary)
                         Text("$\(Int(selectedItem?.totalAmount ?? total))")
-                            .appFont(size: 24, weight: .bold, design: .rounded)
-                            .foregroundStyle(Color.appTextTitle)
+                            .font(.app(size: 28, .bold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5)
                     }
+                    .padding(.horizontal, width + 8)
+                    .allowsHitTesting(false)
                 }
                 .frame(width: frame.width, height: frame.height)
                 .position(x: frame.midX, y: frame.midY)
@@ -98,16 +107,14 @@ private struct CategoryPieChart: View {
                         Circle()
                             .fill(categoryTint(rank: items.firstIndex { $0.id == item.id } ?? 0, count: items.count))
                             .frame(width: 10, height: 10)
-                        Text(item.categoryName).appFont(.subheadline).foregroundStyle(Color.appTextTitle)
+                        Text(item.categoryName).font(.app(.subheadline, .semibold)).foregroundStyle(.primary)
                         Spacer()
-                        Text("$\(Int(item.totalAmount)) · \(item.percentage, specifier: "%.1f")%")
-                            .appFont(.subheadline, weight: .bold)
-                            .foregroundStyle(Color.appTextStriking)
+                        Text("$\(Int(item.totalAmount))・\(item.percentage, specifier: "%.1f")%")
+                            .font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
                     }
                 } else {
                     Text("點擊色塊查看分類、消費金額與佔比")
-                        .appFont(.caption)
-                        .foregroundStyle(Color.appTextBody.opacity(0.7))
+                        .font(.app(.caption)).foregroundStyle(.textSecondary)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 34, alignment: .center)
@@ -116,6 +123,8 @@ private struct CategoryPieChart: View {
 }
 
 private struct CategoryPieSlice: Shape {
+    /// 中間的洞佔半徑多少
+    static let hole = 0.7
     let startFraction: Double
     let endFraction: Double
     let progress: Double
@@ -123,7 +132,7 @@ private struct CategoryPieSlice: Shape {
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let outerRadius = min(rect.width, rect.height) / 2
-        let innerRadius = outerRadius * 0.62
+        let innerRadius = outerRadius * Self.hole
         let start = -Double.pi / 2 - startFraction * progress * 2 * Double.pi
         let end = -Double.pi / 2 - min(endFraction * progress, 0.999_999) * 2 * Double.pi
         let step = max(Double.pi / 180, abs(end - start) / 90)
@@ -179,17 +188,16 @@ private struct AnimatedTrendBarChart: View {
                     Spacer()
                     Text("0")
                 }
-                .appFont(.caption2)
-                .foregroundStyle(Color.appTextBody.opacity(0.7))
+                .font(.app(.caption2)).foregroundStyle(.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: axisWidth, height: plotHeight)
 
                 ZStack(alignment: .bottom) {
                     VStack(spacing: 0) {
-                        Divider().overlay(Color.appTextBody.opacity(0.15))
+                        Divider()
                         Spacer()
-                        Divider().overlay(Color.appTextBody.opacity(0.15))
+                        Divider()
                         Spacer()
-                        Divider().overlay(Color.appTextBody.opacity(0.15))
+                        Divider()
                     }
                     .frame(height: plotHeight)
 
@@ -197,15 +205,14 @@ private struct AnimatedTrendBarChart: View {
                         ForEach(labels, id: \.self) { label in
                             VStack(spacing: 4) {
                                 HStack(alignment: .bottom, spacing: 3) {
-                                    bar(amount(for: label, type: "收入"), color: Color.appTextStriking, plotHeight: plotHeight)
-                                    bar(amount(for: label, type: "支出"), color: Color.appTextStrikingF, plotHeight: plotHeight)
+                                    bar(amount(for: label, type: "收入"), color: .themeAccent, plotHeight: plotHeight)
+                                    bar(amount(for: label, type: "支出"), color: .themeAccent.opacity(0.4), plotHeight: plotHeight)
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: plotHeight, alignment: .bottom)
 
                                 Text(label)
-                                    .appFont(.caption2)
-                                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                                    .lineLimit(1)
+                                    .font(.app(.caption2, .bold)).foregroundStyle(.textSecondary)
+                                    .lineLimit(1).minimumScaleFactor(0.6)
                                     .frame(height: labelHeight)
                             }
                             .frame(maxWidth: .infinity)
@@ -221,7 +228,8 @@ private struct AnimatedTrendBarChart: View {
     private func bar(_ amount: Double, color: Color, plotHeight: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 4, style: .continuous)
             .fill(color)
-            .frame(width: 12, height: plotHeight * CGFloat(amount / maximum) * progress)
+            .frame(maxWidth: 12)
+            .frame(height: plotHeight * CGFloat(amount / maximum) * progress)
     }
 }
  
@@ -251,8 +259,6 @@ struct AnalyticsTab: View {
     @State private var selectedTimeRange = "本月"
     @State private var selectedChartType = "分類佔比"
     @State private var anchorDate = Date()
-    @State private var periodShiftDirection = 0
-    @State private var scrollOffset: CGFloat = 0
  
     private let timeRanges = ["本週", "本月", "年度"]
  
@@ -268,10 +274,6 @@ struct AnalyticsTab: View {
 
     private var chartAnimationKey: String {
         "\(periodAnimationKey)-\(selectedChartType)"
-    }
- 
-    private var timeRangeOptions: [(label: String, value: String)] {
-        timeRanges.map { (label: $0, value: $0) }
     }
  
     private var rangeComponent: Calendar.Component {
@@ -335,13 +337,13 @@ struct AnalyticsTab: View {
         switch selectedTimeRange {
         case "本週":
             bucket = .day
-            labelFormat = .dateTime.month(.defaultDigits).day()
+            labelFormat = .dateTime.month(.defaultDigits).day().locale(.zh)
         case "年度":
             bucket = .month
-            labelFormat = .dateTime.month(.defaultDigits)
+            labelFormat = .dateTime.month(.defaultDigits).locale(.zh)
         default:
             bucket = .weekOfYear
-            labelFormat = .dateTime.month(.defaultDigits).day()
+            labelFormat = .dateTime.month(.defaultDigits).day().locale(.zh)
         }
  
         var result: [MonthlyTrendItem] = []
@@ -416,263 +418,138 @@ struct AnalyticsTab: View {
         }
     }
  
-    private var budgetSectionTitle: String {
-        "\(selectedTimeRange)預算監控"
-    }
- 
- 
     // MARK: - Body
- 
+
     var body: some View {
         NavigationStack {
-            List {
-                // MARK: 顯示設定
-                Section("顯示設定") {
-                    controlBar
-                        .listRowBackground(Color.appCard)
-                    
-                    PeriodSwitcher(date: $anchorDate, component: rangeComponent) { direction in
-                        periodShiftDirection = direction
-                    }
-                    .listRowBackground(Color.appCard)
-                }
- 
-                // MARK: 核心圖表
-                Section(selectedChartType == "分類佔比" ? "分類佔比" : "收支趨勢") {
-                    SectionAnimationTrigger(resetKey: AnyHashable(periodAnimationKey)) { isActive, session in
-                        chartContent
-                            .sectionFade(key: periodAnimationKey)
-                    }
-                    .listRowBackground(Color.appCard)
-                }
- 
-                // MARK: 預算監控
-                Section(budgetSectionTitle) {
-                    SectionAnimationTrigger(resetKey: AnyHashable(periodAnimationKey)) { isActive, session in
-                        budgetContent(isActive: isActive, animationSession: session)
-                            .sectionFade(key: periodAnimationKey)
-                    }
-                    .listRowBackground(Color.appCard)
-                }
- 
-                // MARK: 支出排行榜
-                if selectedChartType == "分類佔比" && !categoryReportData.isEmpty {
-                    Section("支出排行榜") {
-                        ForEach(Array(categoryReportData.enumerated()), id: \.element.id) { index, item in
-                            // 修正：結合 categoryReportData 項目本身的 id 與 periodAnimationKey 作為複合重置鍵，
-                            // 確保切換時間段時，排行榜每一列都能強制重置進場狀態並順暢重新播放動畫。
-                            SectionAnimationTrigger(resetKey: AnyHashable("\(periodAnimationKey)-\(item.id)"), index: index + 1) { isActive, session in
-                                rankingRow(item, tint: categoryTint(rank: index, count: categoryReportData.count),
-                                           isActive: isActive, animationSession: session)
-                                    .sectionFade(key: periodAnimationKey)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    OutlinedSegmentedPicker(selection: $selectedTimeRange, options: timeRanges.map { ($0, $0) })
+
+                    SectionBox(header: selectedChartType) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            PeriodSwitcher(date: $anchorDate, component: rangeComponent)
+                            Divider()
+                            OutlinedSegmentedPicker(selection: $selectedChartType, options: chartTypes.map { ($0, $0) })
+                                .padding(.vertical, 12)
+                            Group {
+                                if selectedChartType == "分類佔比" { categoryChart } else { trendChart }
                             }
-                            .listRowBackground(Color.appCard)
+                            .frame(maxWidth: .infinity, minHeight: 320, maxHeight: 320)
+                            .sectionFade(key: periodAnimationKey)
                         }
                     }
+
+                    SectionBox(header: "\(selectedTimeRange)預算監控", verticalPadding: 16) {
+                        SectionAnimationTrigger(resetKey: AnyHashable(periodAnimationKey)) { isActive, session in
+                            budgetContent(isActive: isActive, animationSession: session)
+                                .sectionFade(key: periodAnimationKey)
+                        }
+                    }
+
+                    if selectedChartType == "分類佔比" && !categoryReportData.isEmpty {
+                        SectionBox(header: "支出排行榜") { ranking(categoryReportData) }
+                    }
                 }
+                .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
+            .scrollsToTopOnReselect(.analytics)
             .navigationTitle("分析")
+            .themedBackground(title: "分析", tabRoot: true)
             .onChange(of: selectedTimeRange) { _, _ in anchorDate = Date() }
         }
     }
- 
- 
-    // MARK: - 頂部控制列
- 
-    private var controlBar: some View {
-        HStack {
-            AppMenuPicker(
-                title: "區間",
-                options: timeRangeOptions,
-                selection: $selectedTimeRange,
-                showsTitle: false
-            )
-            .fixedSize()
- 
-            Spacer()
- 
-            Picker("圖表類型", selection: $selectedChartType) {
-                ForEach(chartTypes, id: \.self) { type in
-                    Text(type).tag(type)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(width: 180)
-        }
-        .padding(.vertical, 4)
-    }
- 
- 
-    // MARK: - 圖表內容
- 
-    private var chartContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if selectedChartType == "分類佔比" {
-                categoryChart
-            } else {
-                trendChart
-            }
-        }
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity, minHeight: 320, maxHeight: 320, alignment: .top)
-    }
- 
- 
+
     // MARK: - 分類環狀圖
- 
-    private var categoryChart: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if categoryReportData.isEmpty {
-                VStack {
-                    Image(systemName: "chart.pie")
-                        .appFont(.system(size: 42))
-                        .foregroundStyle(Color.appTextBody.opacity(0.4))
- 
-                    Text("目前沒有足夠的支出資料")
-                        .foregroundStyle(Color.appTextBody.opacity(0.7))
-                        .appFont(.subheadline)
-                }
-                .frame(maxWidth: .infinity, minHeight: 220)
-            } else {
-                let total = categoryReportData.reduce(0) { $0 + $1.totalAmount }
-                GrowIn(trigger: AnyHashable(chartAnimationKey)) { progress in
-                    CategoryPieChart(items: categoryReportData, total: total, progress: progress)
-                }
-                .frame(height: 296)
+
+    @ViewBuilder private var categoryChart: some View {
+        let items = categoryReportData
+        if items.isEmpty {
+            EmptyState("目前沒有足夠的支出資料", icon: "chart.pie")
+        } else {
+            let total = items.reduce(0) { $0 + $1.totalAmount }
+            GrowIn(trigger: AnyHashable(chartAnimationKey)) { progress in
+                CategoryPieChart(items: items, total: total, progress: progress)
             }
+            .frame(height: 296)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
- 
- 
+
     // MARK: - 收支趨勢圖
- 
-    private var trendChart: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if !hasTrendData {
-                VStack {
-                    Image(systemName: "chart.bar.xaxis")
-                        .appFont(.system(size: 42))
-                        .foregroundStyle(Color.appTextBody.opacity(0.4))
- 
-                    Text("目前沒有足夠的支出資料")
-                        .foregroundStyle(Color.appTextBody.opacity(0.7))
-                        .appFont(.subheadline)
-                }
-                .frame(maxWidth: .infinity, minHeight: 220)
-            } else {
+
+    @ViewBuilder private var trendChart: some View {
+        if !hasTrendData {
+            EmptyState("目前沒有足夠的收支資料", icon: "chart.bar.xaxis")
+        } else {
+            VStack(spacing: 16) {
                 GrowIn(trigger: AnyHashable(chartAnimationKey)) { progress in
-                    AnimatedTrendBarChart(
-                        labels: trendLabels,
-                        items: trendData,
-                        maximum: trendYDomainMax,
-                        progress: progress
-                    )
-                    .frame(height: 240)
+                    AnimatedTrendBarChart(labels: trendLabels, items: trendData, maximum: trendYDomainMax, progress: progress)
+                        .frame(height: 240)
                 }
- 
-                trendLegend
+                HStack(spacing: 20) {
+                    legendItem("收入", .themeAccent)
+                    legendItem("支出", .themeAccent.opacity(0.4))
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
- 
-    private var trendLegend: some View {
-        HStack(spacing: 20) {
-            legendItem(title: "收入", color: Color.appTextStriking)
-            legendItem(title: "支出", color: Color.appTextStrikingF)
-        }
-        .frame(maxWidth: .infinity)
-    }
- 
-    private func legendItem(title: String, color: Color) -> some View {
+
+    private func legendItem(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-            Text(title)
-                .appFont(.caption)
-                .foregroundStyle(Color.appTextBody.opacity(0.7))
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(title).font(.app(.caption, .semibold)).foregroundStyle(.textSecondary)
         }
     }
- 
- 
+
     // MARK: - 預算監控內容
- 
+
     private func budgetContent(isActive: Bool, animationSession: Int) -> some View {
-        let totalSpent = periodExpense
-        let budgetAmount = periodBudget
-        let percent = budgetAmount > 0 ? totalSpent / budgetAmount : 0
- 
+        let spent = periodExpense, budget = periodBudget
+        let percent = budget > 0 ? spent / budget : 0
+
         return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("已花費：$\(Int(totalSpent))")
-                Spacer()
-                Text("總預算：$\(Int(budgetAmount))")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(Int(percent * 100))%").font(.app(size: 40, .bold)).monospacedDigit()
+                Text("已花費 $\(Int(spent)) / 總預算 $\(Int(budget))")
+                    .font(.app(.subheadline)).foregroundStyle(.textSecondary).monospacedDigit()
             }
-            .appFont(.caption)
-            .foregroundStyle(Color.appTextBody.opacity(0.7))
- 
-            HStack(spacing: 12) {
-                GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
-                    GrowBar(
-                        value: min(max(percent, 0), 1) * $0,
-                        tint: Color.appTextStriking,
-                        height: 9
-                    )
-                }
- 
-                Text("\(Int(percent * 100))%")
-                    .appFont(.subheadline)
-                    .bold()
-                    .foregroundStyle(Color.appTextStriking)
+            GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
+                GrowBar(value: min(max(percent, 0), 1) * $0)
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
- 
- 
-    // MARK: - 排行榜單列
- 
-    private func rankingRow(_ item: CategoryReportItem, tint: Color, isActive: Bool, animationSession: Int) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(tint.opacity(0.2))
-                    .frame(width: 36, height: 36)
- 
-                Image(systemName: item.iconName)
-                    .foregroundStyle(tint.mix(with: .appTextTitle, by: 0.45))
-            }
- 
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(item.categoryName)
-                        .appFont(.body)
-                        .bold()
-                        .foregroundStyle(Color.appTextBody)
- 
-                    Spacer()
- 
-                    Text("$\(Int(item.totalAmount))")
-                        .appFont(.body)
-                        .bold()
-                        .foregroundStyle(Color.appTextTitle)
+
+    // MARK: - 排行榜
+
+    private func ranking(_ items: [CategoryReportItem]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 { Divider().padding(.leading, 42) }
+                // 重置鍵要帶上項目自己的 id，切換時段時每一列才都會重播進場動畫
+                SectionAnimationTrigger(resetKey: AnyHashable("\(periodAnimationKey)-\(item.id)"), index: index + 1) { isActive, session in
+                    rankingRow(item, tint: categoryTint(rank: index, count: items.count), isActive: isActive, animationSession: session)
+                        .sectionFade(key: periodAnimationKey)
                 }
- 
-                GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
-                    GrowBar(
-                        value: min(max(item.percentage / 100, 0), 1) * $0,
-                        tint: tint
-                    )
-                }
-                .frame(height: 6)
             }
         }
-        .padding(.vertical, 4)
+    }
+
+    private func rankingRow(_ item: CategoryReportItem, tint: Color, isActive: Bool, animationSession: Int) -> some View {
+        HStack(spacing: 14) {
+            LIcon(item.iconName).foregroundStyle(Color.themeAccent).frame(width: 28)
+            VStack(spacing: 6) {
+                HStack {
+                    Text(item.categoryName).font(.app(.subheadline, .semibold))
+                    Spacer()
+                    Text("$\(Int(item.totalAmount))").font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).monospacedDigit()
+                }
+                GrowIn(trigger: AnyHashable(animationSession), isActive: isActive) {
+                    GrowBar(value: min(max(item.percentage / 100, 0), 1) * $0, tint: tint)
+                }
+            }
+        }
+        .sectionRow()
+        .accessibilityElement(children: .combine)
     }
 }

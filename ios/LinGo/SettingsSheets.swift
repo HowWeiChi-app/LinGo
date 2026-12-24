@@ -24,53 +24,34 @@ struct AddAccountSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("帳戶或信用卡名稱 (如: VISA)", text: $name)
-                        .focused($focusedField, equals: .name)
-                        .submitLabel(.done)
-
-                    AppMenuPicker(
-                        title: "帳戶資產類別",
-                        options: typeOptions,
-                        selection: $type
-                    )
-
-                    HStack {
-                        TextField("初始餘額 / 目前已刷卡金額", text: $balance)
-                            .focused($focusedField, equals: .balance)
-#if os(iOS)
-                            .keyboardType(.numberPad)
-#endif
-                        if focusedField == .balance {
-                            KeyboardDismissCheckmark { focusedField = nil }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    SectionBox {
+                        VStack(spacing: 0) {
+                            TextField("帳戶或信用卡名稱 (如: VISA)", text: $name)
+                                .focused($focusedField, equals: .name)
+                                .submitLabel(.done)
+                                .onSubmit { focusedField = nil }
+                                .sectionRow()
+                            Divider()
+                            AppMenuPicker(title: "帳戶資產類別", selection: $type, options: typeOptions).sectionRow()
+                            Divider()
+                            AmountField(prompt: "初始餘額 / 目前已刷卡金額", text: $balance, focus: $focusedField, field: .balance).sectionRow()
                         }
                     }
-                } header: {
-                    Text("新增帳戶")
                 }
-                .listRowBackground(Color.appCard)
+                .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
-            .navigationTitle("新增資產卡片")
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
-            .onSubmit { focusedField = nil }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(Color.appTextStriking)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("儲存") {
-                        onSave(name, type, Double(balance) ?? 0)
-                        dismiss()
-                    }
-                    .foregroundStyle(Color.appTextStriking)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+            .scrollDismissesKeyboard(.immediately)
+            .themedBackground()
+            .navigationTitle("新增帳戶")
+            .navigationBarTitleDisplayMode(.inline)
+            .ownLeadingButton(icon: "xmark", label: "取消") { dismiss() }
+            .ownBarItems(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? [] : [OwnBarButton(title: "儲存", icon: "checkmark") {
+                onSave(name, type, Double(balance) ?? 0)
+                dismiss()
+            }], back: false)
         }
-        .tint(Color.appTextStriking)
     }
 }
 
@@ -87,7 +68,8 @@ struct BudgetSheet: View {
     /// 由 SettingsTab 傳入，負責實際寫入 SwiftData
     let onSave: (Double) -> Void
 
-    @FocusState private var isFocused: Bool
+    private enum Field { case amount }
+    @FocusState private var focusedField: Field?
 
     init(initialAmount: Int, onSave: @escaping (Double) -> Void) {
         _amount = State(initialValue: String(initialAmount))
@@ -121,67 +103,40 @@ struct BudgetSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        TextField("預算金額", text: $amount)
-                            .focused($isFocused)
-#if os(iOS)
-                            .keyboardType(.numberPad)
-#endif
-                        if isFocused {
-                            KeyboardDismissCheckmark { isFocused = false }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    SectionBox(header: "每月可用的最高消費總額度") {
+                        HStack(spacing: 8) {
+                            Text("$").foregroundStyle(.textSecondary)
+                            AmountField(prompt: "預算金額", text: $amount, focus: $focusedField, field: .amount)
                         }
+                        .font(.app(.title, .bold))
+                        .sectionRow()
                     }
-                } header: {
-                    Text("請輸入每月可用最高消費總額度")
-                } footer: {
                     if let suggested = suggestedBudget {
-                        Button {
-                            amount = String(suggested)
-                            isFocused = false
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("建議預算：$\(suggested)（點此套用）")
-                                    .appFont(.footnote)
-                                    .foregroundStyle(Color.appTextStriking)
-                                Text("依過去 \(recordedDays) 天、共消費 $\(Int(totalExpense)) 推算。")
-                                    .appFont(.caption2)
-                                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                                if recordedDays < 30 {
-                                    Text("採樣天數過少可能影響建議")
-                                        .appFont(.caption2)
-                                        .foregroundStyle(Color.appTextBody.opacity(0.7))
-                                    }
+                        SectionBox(footer: "依過去 \(recordedDays) 天、共消費 $\(Int(totalExpense)) 推算。"
+                                   + (recordedDays < 30 ? "採樣天數過少可能影響建議。" : "")) {
+                            SettingsButton("套用建議預算 $\(suggested)") {
+                                amount = String(suggested)
+                                focusedField = nil
                             }
                         }
-                        .buttonStyle(.plain)
                     } else {
-                        Text("尚無足夠的消費紀錄可供建議。")
-                            .appFont(.footnote)
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
+                        Text("尚無足夠的消費紀錄可供建議。").font(.app(.footnote)).foregroundStyle(.textSecondary).padding(.horizontal, 16)
                     }
                 }
-                .listRowBackground(Color.appCard)
+                .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
-            .navigationTitle("配置預算上限")
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(Color.appTextStriking)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("更新") {
-                        onSave(Double(amount) ?? 10000)
-                        dismiss()
-                    }
-                    .foregroundStyle(Color.appTextStriking)
-                }
-            }
+            .scrollDismissesKeyboard(.immediately)
+            .themedBackground()
+            .navigationTitle("每月預算")
+            .navigationBarTitleDisplayMode(.inline)
+            .ownLeadingButton(icon: "xmark", label: "取消") { dismiss() }
+            .ownBarItems([OwnBarButton(title: "更新", icon: "checkmark") {
+                onSave(Double(amount) ?? 10000)
+                dismiss()
+            }], back: false)
         }
-        .tint(Color.appTextStriking)
     }
 }
 
@@ -196,7 +151,8 @@ struct EditAccountSheet: View {
     @State private var name: String
     @State private var type: AccountType
     @State private var balance: String
-    @FocusState private var balanceFocused: Bool
+    private enum Field { case balance }
+    @FocusState private var focusedField: Field?
 
     init(account: Account) {
         self.account = account
@@ -211,55 +167,32 @@ struct EditAccountSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("帳戶名稱", text: $name)
-
-                    AppMenuPicker(
-                        title: "帳戶資產類別",
-                        options: typeOptions,
-                        selection: $type
-                    )
-
-                    HStack {
-                        TextField("目前餘額", text: $balance)
-                            .focused($balanceFocused)
-#if os(iOS)
-                            .keyboardType(.decimalPad)
-#endif
-                        if balanceFocused {
-                            KeyboardDismissCheckmark { balanceFocused = false }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    SectionBox(footer: "信用卡請填「目前已刷金額」。這裡直接修改餘額，不會新增交易紀錄。") {
+                        VStack(spacing: 0) {
+                            TextField("帳戶名稱", text: $name).sectionRow()
+                            Divider()
+                            AppMenuPicker(title: "帳戶資產類別", selection: $type, options: typeOptions).sectionRow()
+                            Divider()
+                            AmountField(prompt: "目前餘額", text: $balance, decimal: true, focus: $focusedField, field: .balance).sectionRow()
                         }
                     }
-                } footer: {
-                    Text("信用卡請填「目前已刷金額」。這裡直接修改餘額，不會新增交易紀錄。")
-                        .appFont(.footnote)
                 }
-                .listRowBackground(Color.appCard)
+                .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
+            .scrollDismissesKeyboard(.immediately)
+            .themedBackground()
             .navigationTitle("編輯帳戶")
             .navigationBarTitleDisplayMode(.inline)
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(Color.appTextStriking)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("儲存") {
-                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty { account.name = trimmed }
-                        account.type = type
-                        account.balance = Double(balance) ?? account.balance
-                        try? modelContext.save()
-                        dismiss()
-                    }
-                    .foregroundStyle(Color.appTextStriking)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+            .ownLeadingButton(icon: "xmark", label: "取消") { dismiss() }
+            .ownBarItems(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? [] : [OwnBarButton(title: "儲存", icon: "checkmark") {
+                account.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                account.type = type
+                account.balance = Double(balance) ?? account.balance
+                try? modelContext.save()
+                dismiss()
+            }], back: false)
         }
-        .tint(Color.appTextStriking)
     }
 }

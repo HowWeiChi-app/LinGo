@@ -46,47 +46,34 @@ struct ProSettingsView: View {
             return "現在能用的功能都免費"
         }
         guard let expires = subscription.expires else { return "HowWeiChi 的 App 都能用" }
-        let date = expires.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_Hant_TW")))
+        let date = expires.formatted(.dateTime.year().month().day().locale(.zh))
         return "\(date) \(subscription.renewing == true ? "續訂" : "到期")"
     }
 
     var body: some View {
-        Form {
-            Group {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionBox {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(cloud.planName)
-                            .appFont(.title2, weight: .bold)
-                            .foregroundStyle(Color.appTextTitle)
-                        Text(status)
-                            .appFont(.subheadline)
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
+                        Text(cloud.planName).font(.app(.title2, .bold))
+                        Text(status).font(.app(.subheadline)).foregroundStyle(.textSecondary)
                     }
-                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
                 }
-
-                Section {
-                    Button("查看 Pro 方案") { showPaywall = true }
-                        .foregroundStyle(Color.appTextStriking)
-
-                    if !cloud.signedIn {
-                        NavigationLink {
-                            CloudAccountView()
-                        } label: {
-                            Text("登入帳號")
-                                .foregroundStyle(Color.appTextBody)
+                SectionBox(footer: cloud.signedIn ? nil : "已經有 GOs PRO 的話，登入就會顯示。") {
+                    VStack(spacing: 0) {
+                        SettingsButton("查看 Pro 方案") { showPaywall = true }
+                        if !cloud.signedIn {
+                            Divider()
+                            SettingsTextLink("登入帳號") { CloudAccountView() }
                         }
-                    }
-                } footer: {
-                    if !cloud.signedIn {
-                        Text("已經有 GOs PRO 的話，登入就會顯示。")
-                            .appFont(.footnote)
                     }
                 }
             }
-            .listRowBackground(Color.appCard)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
-        .themedForm()
+        .themedBackground(title: "零記 Pro")
         .navigationTitle("零記 Pro")
         .task { await cloud.loadSubscription() }
         .sheet(isPresented: $showPaywall) { ProPaywall() }
@@ -101,32 +88,48 @@ struct ProPaywall: View {
     @State private var offer = ProOffer.gos
     @State private var period = ProPeriod.yearly
     @State private var showNotOpen = false
+    /// 大標題捲走了：導覽列浮出小標題
+    @State private var scrolled = false
 
     private var cloud: Cloud { .shared }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 22) {
                     header
-                    upcoming
                     if cloud.isGosPro {
                         owned
                     } else {
-                        purchase
+                        OutlinedSegmentedPicker(selection: $period, options: ProPeriod.allCases.map { ($0, $0.name) })
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(ProOffer.allCases) { offerCard($0) }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
+                    upcoming
+                    if !cloud.isGosPro { buyBox }
                     legal
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+                .padding(.top, 4)
             }
-            .background(Color.appBackground.ignoresSafeArea())
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 90 } action: { _, v in
+                withAnimation(.easeInOut(duration: 0.2)) { scrolled = v }
+            }
+            .themedBackground()
+            // 導覽列上要有標題，系統才會畫跟設定頁一樣的頂部模糊
+            .navigationTitle("零記 Pro")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("關閉") { dismiss() }
-                        .tint(Color.appTextStriking)
+                ToolbarItem(placement: .principal) {
+                    Text("零記 Pro").font(.app(.headline, .semibold)).opacity(scrolled ? 1 : 0)
+                        .accessibilityHidden(!scrolled)
                 }
             }
-            .alert("商店還沒開通", isPresented: $showNotOpen) {
+            .ownLeadingButton(icon: "xmark", label: "關閉") { dismiss() }
+            .appAlert("商店還沒開通", isPresented: $showNotOpen) {
                 Button("好") {}
             } message: {
                 Text("App 上架後就能購買。")
@@ -136,128 +139,77 @@ struct ProPaywall: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            Image(systemName: "sparkles")
-                .appFont(size: 40, weight: .bold)
-                .foregroundStyle(Color.appTextStriking)
-            Text("零記 Pro")
-                .appFont(.title, weight: .bold)
-                .foregroundStyle(Color.appTextTitle)
+            LIcon("sparkles").font(.app(size: 40, .bold)).foregroundStyle(Color.themeAccent)
+            Text("零記 Pro").font(.app(.title, .bold))
             Text("現在能用的功能都免費。Pro 是之後推出的進階功能。")
-                .appFont(.subheadline)
-                .foregroundStyle(Color.appTextBody.opacity(0.7))
-                .multilineTextAlignment(.center)
+                .font(.app(.subheadline)).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
         }
-    }
-
-    private var upcoming: some View {
-        card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("即將推出")
-                    .appFont(.footnote, weight: .bold)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-                SettingsRow("arrow.triangle.2.circlepath", "雲端同步", "兩台裝置共用同一本帳")
-            }
-        }
+        .padding(.top, 8)
     }
 
     private var owned: some View {
-        card {
-            VStack(spacing: 6) {
-                Text("你已經有 GOs PRO")
-                    .appFont(.headline)
-                    .foregroundStyle(Color.appTextTitle)
-                Text("零記之後的 Pro 功能都能使用。")
-                    .appFont(.subheadline)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
-            }
-            .frame(maxWidth: .infinity)
+        VStack(spacing: 6) {
+            Text("你已經有 GOs PRO").font(.app(.headline))
+            Text("零記之後的 Pro 功能都能使用。").font(.app(.subheadline)).foregroundStyle(.textSecondary)
         }
-    }
-
-    private var purchase: some View {
-        VStack(spacing: 12) {
-            Picker("GOs PRO 付款週期", selection: $period) {
-                ForEach(ProPeriod.allCases) { Text($0.name).tag($0) }
-            }
-            .pickerStyle(.segmented)
-
-            ForEach(ProOffer.allCases) { offerCard($0) }
-
-            Button {
-                showNotOpen = true
-            } label: {
-                Text(offer == .gos ? "訂閱 GOs PRO" : "購買零記 Pro")
-                    .appFont(.headline)
-                    .foregroundStyle(Color.appOnStriking)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(Capsule().fill(Color.appTextStriking))
-            }
-            .buttonStyle(.plain)
-
-            Button("恢復購買") { showNotOpen = true }
-                .appFont(.subheadline)
-                .tint(Color.appTextStriking)
-        }
+        .frame(maxWidth: .infinity).padding(18)
+        .outlinedHardShadow()
     }
 
     private func offerCard(_ item: ProOffer) -> some View {
         let selected = offer == item
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-
-        return Button {
-            offer = item
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .appFont(.title3)
-                    .foregroundStyle(Color.appTextStriking)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.name)
-                        .appFont(.headline)
-                        .foregroundStyle(Color.appTextTitle)
-                    Text(item.blurb)
-                        .appFont(.footnote)
-                        .foregroundStyle(Color.appTextBody.opacity(0.7))
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 8)
-                Text(item.price(period))
-                    .appFont(.subheadline, weight: .bold)
-                    .foregroundStyle(Color.appTextTitle)
-                    .fixedSize()
+        return Button { offer = item } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.name).font(.app(.headline))
+                Text(item.blurb).font(.app(.caption)).foregroundStyle(.textSecondary)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                Text(item.price(period)).font(.app(size: 26, .bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(16)
-            .background(shape.fill(Color.appCard))
-            .overlay(shape.strokeBorder(selected ? Color.appTextStriking : Color.appCardBorder,
-                                        lineWidth: selected ? 2 : 1))
-            .contentShape(shape)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(14)
+            .outlinedHardShadow(border: selected ? Color.themeAccent : nil, lineWidth: selected ? 2.5 : 1.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressCard)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var upcoming: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("即將推出").font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary)
+            HStack(alignment: .center, spacing: 12) {
+                LIcon("arrow.triangle.2.circlepath").font(.app(.body, .semibold)).foregroundStyle(Color.themeAccent).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("雲端同步").font(.app(.subheadline, .semibold)).lineLimit(1)
+                    Text("兩台裝置共用同一本帳").font(.app(.caption)).foregroundStyle(.textSecondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .outlinedHardShadow()
+    }
+
+    private var buyBox: some View {
+        VStack(spacing: 14) {
+            Button(offer == .gos ? "訂閱 GOs PRO" : "購買零記 Pro") { showNotOpen = true }
+                .buttonStyle(PillButtonStyle(fill: .themeAccent, foreground: .onAccent, glass: true))
+            Button("恢復購買") { showNotOpen = true }
+                .buttonStyle(.press).foregroundStyle(Color.themeAccent)
+                .font(.app(.subheadline, .semibold))
+        }
     }
 
     private var legal: some View {
         VStack(spacing: 8) {
             Text("GOs PRO 會自動續訂，到期前可在 App Store 的訂閱管理取消。零記 Pro 買斷只付一次。")
-                .appFont(.caption)
-                .foregroundStyle(Color.appTextBody.opacity(0.6))
-                .multilineTextAlignment(.center)
             HStack(spacing: 16) {
                 Link("使用條款", destination: URL(string: "https://howweichi-app.github.io/terms/")!)
                 Link("隱私權政策", destination: URL(string: "https://howweichi-app.github.io/privacy/")!)
             }
-            .appFont(.caption)
-            .tint(Color.appTextStriking)
+            .buttonStyle(.press).foregroundStyle(Color.themeAccent)
+            .font(.app(.footnote, .semibold))
         }
-    }
-
-    private func card(@ViewBuilder _ content: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return content()
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(Color.appCard))
-            .overlay(shape.strokeBorder(Color.appCardBorder, lineWidth: 1))
+        .font(.app(.caption)).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
     }
 }

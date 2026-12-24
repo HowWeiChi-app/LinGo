@@ -1,104 +1,112 @@
 import SwiftUI
 import SwiftData
 
-// MARK: - 設定頁共用元件（排法比照捲字 JuanGo）
+// MARK: - 設定頁共用元件（同捲字 JuanGo 的設定頁）
 
-/// 入口列：圖示色塊、標題、目前狀態。
-struct SettingsRow: View {
-    private let icon: String
-    private let title: String
-    private let subtitle: String
-
-    init(_ icon: String, _ title: String, _ subtitle: String) {
-        self.icon = icon
-        self.title = title
-        self.subtitle = subtitle
-    }
+/// 圖示色塊、標題、目前狀態。
+struct SettingsRowLabel: View {
+    let icon: String, title: String, subtitle: String
 
     var body: some View {
-        Label {
+        HStack(alignment: .center, spacing: 12) {
+            LIcon(icon).font(.app(.subheadline, .semibold)).foregroundStyle(Color.onAccent)
+                .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Color.themeAccent))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .appFont(.headline)
-                    .foregroundStyle(Color.appTextTitle)
-                Text(subtitle)
-                    .appFont(.footnote, weight: .semibold)
-                    .foregroundStyle(Color.appTextBody.opacity(0.7))
+                Text(title).font(.app(.headline)).foregroundStyle(.primary)
+                Text(subtitle).font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary).lineLimit(1)
             }
-        } icon: {
-            Image(systemName: icon)
-                .appFont(.subheadline, weight: .semibold)
-                .foregroundStyle(Color.appOnStriking)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.appTextStriking))
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 10)
     }
 }
 
-/// 左邊名稱、右邊內容的唯讀列。
-struct SettingsInfoRow: View {
-    let title: String
-    let value: String
+/// 入口列：點了進子頁，或執行 `action`（開視窗）。
+struct SettingsRow<Destination: View>: View {
+    private let label: SettingsRowLabel
+    private let destination: (() -> Destination)?
+    private let action: () -> Void
 
-    var body: some View {
-        LabeledContent {
-            Text(value)
-                .foregroundStyle(Color.appTextBody.opacity(0.7))
-        } label: {
-            Text(title)
-                .foregroundStyle(Color.appTextBody)
-        }
+    init(_ icon: String, _ title: String, _ subtitle: String, @ViewBuilder destination: @escaping () -> Destination) {
+        label = SettingsRowLabel(icon: icon, title: title, subtitle: subtitle)
+        self.destination = destination
+        action = {}
     }
-}
-
-/// 主題色格子（比照捲字 JuanGo）：紙色方塊，下緣是主色色帶。
-struct ThemeGrid: View {
-    @Binding var selection: String
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-            ForEach(AppTheme.all) { theme in
-                Button { selection = theme.id } label: { swatch(theme) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(theme.name)
-                    .accessibilityAddTraits(selection == theme.id ? .isSelected : [])
+        Group {
+            if let destination {
+                NavigationLink { destination() } label: { row }
+            } else {
+                Button(action: action) { row }
             }
         }
+        .buttonStyle(.press)
     }
 
-    private func swatch(_ theme: AppTheme) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("Aa")
-                .appFont(.title3, weight: .bold)
-                .foregroundStyle(theme.swatchAccent)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
+    private var row: some View {
+        HStack(spacing: 12) {
+            label
             Spacer(minLength: 0)
-            HStack {
-                Text(theme.name)
-                Spacer()
-                if selection == theme.id { Image(systemName: "checkmark") }
-            }
-            .appFont(.caption, weight: .bold)
-            .foregroundStyle(theme.swatch)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(theme.swatchAccent)
+            LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary)
         }
-        .frame(height: 76)
-        .background(theme.swatch)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(selection == theme.id ? Color.appTextTitle : .clear, lineWidth: 2))
+        .contentShape(Rectangle())
     }
 }
 
-extension View {
-    /// 設定頁和子頁共用的背景
-    func themedForm() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Color.appBackground.ignoresSafeArea())
+extension SettingsRow where Destination == EmptyView {
+    init(_ icon: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) {
+        label = SettingsRowLabel(icon: icon, title: title, subtitle: subtitle)
+        destination = nil
+        self.action = action
+    }
+}
+
+/// 只有文字的動作列。
+struct SettingsButton: View {
+    let title: String
+    let destructive: Bool
+    let action: () -> Void
+
+    init(_ title: String, destructive: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.destructive = destructive
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title).foregroundStyle(destructive ? .red : Color.themeAccent)
+                Spacer()
+            }
+            .sectionRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+}
+
+/// 只有文字的入口列。
+struct SettingsTextLink<Destination: View>: View {
+    let title: String
+    let destination: () -> Destination
+
+    init(_ title: String, @ViewBuilder destination: @escaping () -> Destination) {
+        self.title = title
+        self.destination = destination
+    }
+
+    var body: some View {
+        NavigationLink { destination() } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary)
+            }
+            .sectionRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
     }
 }
 
@@ -112,41 +120,43 @@ struct AccountSettings: View {
     @State private var showAddAccountSheet = false
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(accounts) { account in
-                    HStack {
-                        Image(systemName: getAccountIcon(account.type))
-                            .foregroundStyle(Color.appTextStriking)
-                            .frame(width: 24)
-
-                        Text(account.name)
-                            .foregroundStyle(Color.appTextBody)
-
-                        Spacer()
-
-                        Text("$\(Int(account.balance))")
-                            .bold()
-                            .foregroundStyle(Color.appTextBody.opacity(0.7))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionBox(footer: "點一下編輯，左滑刪除。", horizontalPadding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(accounts) { account in
+                            SwipeToDeleteRow(edgeInset: 16, onTap: { editingAccount = account }, onDelete: { delete(account) }) {
+                                // 刪除後列還會多畫一次，讀已刪除的資料會閃退
+                                if !account.isDeleted, account.modelContext != nil {
+                                    LabeledContent {
+                                        Text("$\(Int(account.balance))").font(.app(.body, .semibold)).monospacedDigit()
+                                    } label: {
+                                        HStack(spacing: 14) {
+                                            LIcon(getAccountIcon(account.type)).foregroundStyle(Color.themeAccent).frame(width: 24)
+                                            Text(account.name).foregroundStyle(.primary)
+                                        }
+                                    }
+                                    .sectionRow()
+                                }
+                            }
+                            Divider().padding(.horizontal, 16)
+                        }
+                        Button { showAddAccountSheet = true } label: {
+                            HStack {
+                                Label { Text("新增帳戶/錢包") } icon: { LIcon("plus.circle.fill") }
+                                    .font(.app(.headline)).foregroundStyle(Color.themeAccent)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 16).sectionRow().contentShape(Rectangle())
+                        }
+                        .buttonStyle(.press)
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture { editingAccount = account }
                 }
-                .onDelete(perform: deleteAccount)
-
-                Button {
-                    showAddAccountSheet = true
-                } label: {
-                    Label("新增帳戶/錢包", systemImage: "plus.circle")
-                        .foregroundStyle(Color.appTextStriking)
-                }
-            } footer: {
-                Text("點一下編輯，左滑刪除。")
-                    .appFont(.footnote)
             }
-            .listRowBackground(Color.appCard)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
-        .themedForm()
+        .systemSwipeContainer()
+        .themedBackground(title: "帳戶")
         .navigationTitle("帳戶")
         .sheet(isPresented: $showAddAccountSheet) {
             AddAccountSheet { name, type, balance in
@@ -189,10 +199,8 @@ struct AccountSettings: View {
 
     // MARK: - 刪除帳戶
 
-    private func deleteAccount(offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(accounts[index])
-        }
+    private func delete(_ account: Account) {
+        modelContext.delete(account)
         do {
             try modelContext.save()
         } catch {
@@ -225,42 +233,28 @@ struct AutoBackupSettings: View {
     ]
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: $autoExportEnabled) {
-                    Text(hasBackupPassword ? "自動加密備份" : "自動備份")
-                        .foregroundStyle(Color.appTextBody)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionBox(footer: "到期後，下次打開 App 時備份。") {
+                    VStack(spacing: 0) {
+                        Toggle(hasBackupPassword ? "自動加密備份" : "自動備份", isOn: $autoExportEnabled).sectionRow()
+                        if autoExportEnabled {
+                            Divider()
+                            AppMenuPicker(title: "備份間隔", selection: $autoExportIntervalRaw, options: intervalOptions).sectionRow()
+                            Divider()
+                            AppMenuPicker(title: "保留最近份數", selection: $autoExportKeep, options: keepOptions).sectionRow()
+                            Divider()
+                            LabeledContent("上次自動備份", value: lastAutoExport > 0
+                                ? Date(timeIntervalSince1970: lastAutoExport)
+                                    .formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .zh))
+                                : "尚未備份").sectionRow()
+                        }
+                    }
                 }
-                .tint(Color.appTextStriking)
-
-                if autoExportEnabled {
-                    AppMenuPicker(
-                        title: "備份間隔",
-                        options: intervalOptions,
-                        selection: $autoExportIntervalRaw
-                    )
-
-                    AppMenuPicker(
-                        title: "保留最近份數",
-                        options: keepOptions,
-                        selection: $autoExportKeep
-                    )
-
-                    SettingsInfoRow(
-                        title: "上次自動備份",
-                        value: lastAutoExport > 0
-                            ? Date(timeIntervalSince1970: lastAutoExport)
-                                .formatted(date: .abbreviated, time: .shortened)
-                            : "尚未備份"
-                    )
-                }
-            } footer: {
-                Text("到期後，下次打開 App 時備份。")
-                    .appFont(.footnote)
             }
-            .listRowBackground(Color.appCard)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
-        .themedForm()
+        .themedBackground(title: "自動備份")
         .navigationTitle("自動備份")
         .onAppear { hasBackupPassword = BackupKeychain.hasPassword }
         .onChange(of: autoExportEnabled) { _, enabled in
@@ -279,25 +273,23 @@ struct AutoBackupSettings: View {
 
 struct AboutView: View {
     var body: some View {
-        Form {
-            Group {
-                Section("授權") {
-                    Text("程式碼採 PolyForm Noncommercial 1.0.0，不可商業使用。圖示是 Apple SF Symbols。")
-                        .appFont(.subheadline)
-                        .foregroundStyle(Color.appTextBody)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionBox(header: "授權") {
+                    Text("程式碼採 PolyForm Noncommercial 1.0.0，不可商業使用。介面圖示是 Apple SF Symbols，插圖由 HowWeiChi 設計。")
+                        .font(.app(.subheadline)).foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
                 }
-                Section {
+                SectionBox(header: "隱私", footer: "帳本存在這台裝置，備份位置由你決定；放在 iCloud 雲碟的備份，刪除 App 後仍會保留。檢查更新時只向 GitHub 讀版本資訊。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase）。兩者都不送出帳本資料。") {
                     Link("GitHub 原始碼", destination: URL(string: "https://github.com/HowWeiChi-app/LinGo")!)
-                } header: {
-                    Text("隱私")
-                } footer: {
-                    Text("帳本存在這台裝置，備份位置由你決定；放在 iCloud 雲碟的備份，刪除 App 後仍會保留。檢查更新時只向 GitHub 讀版本資訊。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase）。兩者都不送出帳本資料。")
-                        .appFont(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading).sectionRow()
+                        .buttonStyle(.press).foregroundStyle(Color.themeAccent)
                 }
             }
-            .listRowBackground(Color.appCard)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
         }
-        .themedForm()
+        .themedBackground(title: "關於與授權")
         .navigationTitle("關於與授權")
     }
 }

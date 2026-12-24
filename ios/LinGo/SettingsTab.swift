@@ -10,23 +10,13 @@ struct ShareItem: Identifiable {
 }
 
 struct SettingsTab: View {
+    @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Account.name) private var accounts: [Account]
     @Query private var budgets: [Budget]
 
     @StateObject private var securityManager = SecurityManager.shared
     private var cloud: Cloud { .shared }
-
-    // MARK: - 字體設定
-
-    @AppStorage(AppFontStyle.storageKey)  private var fontStyleRaw = AppFontStyle.system.rawValue
-    @AppStorage(AppFontStyle.revisionKey) private var fontRevision = 0
-    @State private var isDownloadingFont = false
-
-    // MARK: - 外觀
-
-    @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
-    @Bindable private var themeStore = ThemeStore.shared
 
     // MARK: - 每日提醒
 
@@ -87,14 +77,6 @@ struct SettingsTab: View {
 
     // MARK: - 選單選項
 
-    private var fontOptions: [(label: String, value: String)] {
-        AppFontStyle.allCases.map { (label: $0.rawValue, value: $0.rawValue) }
-    }
-
-    private var appearanceOptions: [(label: String, value: Int)] {
-        AppearanceMode.allCases.map { (label: $0.name, value: $0.rawValue) }
-    }
-
     /// 匯入可選的檔案類型（含加密備份 .lingo 與舊版 .cmoney）
     private var importContentTypes: [UTType] {
         var types: [UTType] = [.commaSeparatedText, .plainText]
@@ -136,179 +118,103 @@ struct SettingsTab: View {
     // MARK: - View
 
     var body: some View {
+        @Bindable var settings = settings
         NavigationStack {
-            Form {
-                Group {
-                    /* 0. 帳號與方案 */
-                    Section("帳號") {
-                        NavigationLink {
-                            CloudAccountView()
-                        } label: {
-                            SettingsRow("person.crop.circle.fill", "帳號", cloud.session?.email ?? "登入後確認 Pro")
-                        }
-
-                        NavigationLink {
-                            ProSettingsView()
-                        } label: {
-                            SettingsRow("sparkles", "零記 Pro", cloud.planName)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    SectionBox(header: "帳號", verticalPadding: 6) {
+                        VStack(spacing: 0) {
+                            SettingsRow("person.crop.circle.fill", "帳號", cloud.session?.email ?? "登入後確認 Pro") { CloudAccountView() }
+                            Divider().padding(.leading, 42)
+                            SettingsRow("sparkles", "零記 Pro", cloud.planName) { ProSettingsView() }
                         }
                     }
-
-                    /* 1. 帳本：帳戶、預算、提醒 */
-                    Section("帳本") {
-                        NavigationLink {
-                            AccountSettings()
-                        } label: {
-                            SettingsRow("creditcard.fill", "帳戶", accountSummary)
-                        }
-
-                        Button {
-                            showBudgetSettingSheet = true
-                        } label: {
-                            SettingsRow("chart.pie.fill", "每月預算",
-                                        "$\(Int(budgets.first?.totalAmount ?? 10000).formatted())")
-                        }
-
-                        NavigationLink {
-                            ReminderSettings()
-                        } label: {
-                            SettingsRow("bell.fill", "每日提醒", reminderSummary)
+                    SectionBox(header: "帳本", verticalPadding: 6) {
+                        VStack(spacing: 0) {
+                            SettingsRow("creditcard.fill", "帳戶", accountSummary) { AccountSettings() }
+                            Divider().padding(.leading, 42)
+                            SettingsRow("chart.pie.fill", "每月預算", "$\(Int(budgets.first?.totalAmount ?? 10000).formatted())",
+                                        action: { showBudgetSettingSheet = true })
+                            Divider().padding(.leading, 42)
+                            SettingsRow("bell.fill", "每日提醒", reminderSummary) { ReminderSettings() }
                         }
                     }
-
-                    /* 2. 外觀：淺深色、字體、主題色 */
-                    Section {
-                        AppMenuPicker(
-                            title: "外觀",
-                            options: appearanceOptions,
-                            selection: $appearanceRaw
-                        )
-
-                        AppMenuPicker(
-                            title: "字體",
-                            options: fontOptions,
-                            selection: $fontStyleRaw
-                        )
-
-                        ThemeGrid(selection: $themeStore.themeID)
-                            .padding(.vertical, 6)
-                    } header: {
-                        Text("外觀")
-                    } footer: {
-                        if isDownloadingFont {
-                            Text("正在下載字體…")
-                                .appFont(.footnote)
+                    SectionBox(header: "外觀", footer: appearanceFooter, verticalPadding: 6) {
+                        VStack(spacing: 0) {
+                            AppMenuPicker(title: "外觀", selection: $settings.appearance,
+                                          options: [("跟隨系統", 0), ("淺色", 1), ("深色", 2)])
+                                .sectionRow()
+                            Divider()
+                            AppMenuPicker(title: "字體", selection: $settings.fontStyle,
+                                          options: AppFont.options.enumerated().map { ($0.element.name, $0.offset) })
+                                .sectionRow()
+                            Divider()
+                            ThemeGrid(selection: $settings.themeID).padding(.vertical, 10)
                         }
                     }
-
-                    /* 3. 安全 */
-                    Section("安全") {
-                        Toggle(isOn: Binding(
-                            get: { securityManager.isBiometricLockEnabled },
-                            set: { newValue in
-                                if newValue {
-                                    // 啟用：驗證成功才真正開啟
-                                    securityManager.authenticate(reason: "驗證以啟用安全鎖") { success in
-                                        if success {
-                                            securityManager.isBiometricLockEnabled = true
-                                            securityManager.isUnlocked = true
-                                        }
-                                    }
-                                } else {
-                                    // 停用：必須先驗證本人，才准關閉
-                                    securityManager.authenticate(reason: "驗證以關閉安全鎖") { success in
-                                        if success {
-                                            securityManager.isBiometricLockEnabled = false
-                                            securityManager.isUnlocked = true
+                    SectionBox(header: "安全") {
+                        Toggle("Face ID 安全鎖", isOn: lockBinding).sectionRow()
+                    }
+                    SectionBox(header: "備份", footer: hasBackupPassword
+                               ? "備份會加密，分享的 CSV 不加密。忘記密碼就無法還原。"
+                               : "沒有備份密碼時，備份和分享的 CSV 都不加密。", verticalPadding: 6) {
+                        VStack(spacing: 0) {
+                            SettingsRow("clock.arrow.circlepath", "自動備份", autoBackupSummary) { AutoBackupSettings() }
+                            Divider().padding(.leading, 42)
+                            SettingsRow("key.fill", "備份密碼", hasBackupPassword ? "已設定" : "未設定", action: {
+                                authorizeAction(reason: "驗證身分以管理備份密碼") { showPasswordMenu = true }
+                            })
+                            Divider().padding(.leading, 42)
+                            SettingsRow("externaldrive.fill", "儲存位置", backupFolderName ?? "本機（預設）", action: {
+                                authorizeAction(reason: "驗證身分以變更備份儲存位置") { showFolderPicker = true }
+                            })
+                            Divider()
+                            if backupFolderName != nil {
+                                SettingsButton("改回存本機") {
+                                    authorizeAction(reason: "驗證身分以將備份改存本機") {
+                                        do {
+                                            _ = try CSVExportService.moveBackupsToLocal()
+                                            backupFolderName = nil
+                                        } catch {
+                                            alertMessage = "搬回本機失敗：\(error.localizedDescription)"
                                         }
                                     }
                                 }
+                                Divider()
                             }
-                        )) {
-                            Text("Face ID 安全鎖")
-                                .foregroundStyle(Color.appTextBody)
-                        }
-                        .tint(Color.appTextStriking)
-                    }
-
-                    /* 4. 備份 */
-                    Section {
-                        NavigationLink {
-                            AutoBackupSettings()
-                        } label: {
-                            SettingsRow("clock.arrow.circlepath", "自動備份", autoBackupSummary)
-                        }
-
-                        Button {
-                            authorizeAction(reason: "驗證身分以管理備份密碼") {
-                                showPasswordMenu = true
+                            SettingsButton("匯出並分享 CSV") {
+                                authorizeAction(reason: "驗證身分以匯出資料") { exportNow() }
                             }
-                        } label: {
-                            SettingsRow("key.fill", "備份密碼", hasBackupPassword ? "已設定" : "未設定")
-                        }
-
-                        Button {
-                            authorizeAction(reason: "驗證身分以變更備份儲存位置") { showFolderPicker = true }
-                        } label: {
-                            SettingsRow("externaldrive.fill", "儲存位置", backupFolderName ?? "本機（預設）")
-                        }
-
-                        if backupFolderName != nil {
-                            Button("改回存本機") {
-                                authorizeAction(reason: "驗證身分以將備份改存本機") {
-                                    do {
-                                        _ = try CSVExportService.moveBackupsToLocal()
-                                        backupFolderName = nil
-                                    } catch {
-                                        alertMessage = "搬回本機失敗：\(error.localizedDescription)"
-                                    }
-                                }
+                            Divider()
+                            SettingsButton("從備份匯入資料") {
+                                authorizeAction(reason: "驗證身分以匯入備份資料") { showImporter = true }
                             }
                         }
-
-                        Button("匯出並分享 CSV") {
-                            authorizeAction(reason: "驗證身分以匯出資料") { exportNow() }
-                        }
-
-                        Button("從備份匯入資料") {
-                            authorizeAction(reason: "驗證身分以匯入備份資料") { showImporter = true }
-                        }
-                    } header: {
-                        Text("備份")
-                    } footer: {
-                        Text(hasBackupPassword
-                             ? "備份會加密，分享的 CSV 不加密。忘記密碼就無法還原。"
-                             : "沒有備份密碼時，備份和分享的 CSV 都不加密。")
-                            .appFont(.footnote)
                     }
-
-                    /* 5. 說明 */
-                    Section("說明") {
-                        SettingsInfoRow(title: "主要貨幣", value: "新台幣 (TWD)")
-                        SettingsInfoRow(title: "版本",
-                                        value: "\(AppUpdate.currentVersion)(\(AppUpdate.currentBuild))")
-                        NavigationLink {
-                            AboutView()
-                        } label: {
-                            Text("關於與授權")
-                                .foregroundStyle(Color.appTextBody)
+                    SectionBox(header: "說明") {
+                        VStack(spacing: 0) {
+                            LabeledContent("主要貨幣", value: "新台幣 (TWD)").sectionRow()
+                            Divider()
+                            LabeledContent("版本", value: "\(AppUpdate.currentVersion)(\(AppUpdate.currentBuild))").sectionRow()
+                            Divider()
+                            SettingsTextLink("關於與授權") { AboutView() }
                         }
                     }
-
-                    /* 6. 更新與簽名 */
                     UpdateSection()
-
-                    /* 7. 重設與清除 */
-                    Section("重設與清除") {
-                        Button("清除所有資料", role: .destructive) {
+                    SectionBox(header: "重設與清除") {
+                        SettingsButton("清除所有資料", destructive: true) {
                             authorizeAction(reason: "驗證身分以清除所有資料") { showWipeConfirm = true }
                         }
                     }
                 }
-                .listRowBackground(Color.appCard)
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
+                .hingeCentered()
             }
+            .scrollsToTopOnReselect(.settings)
             .navigationTitle("設定")
-            .themedForm()
+            .themedBackground(title: "設定", tabRoot: true)
             .onAppear {
                 hasBackupPassword = BackupKeychain.hasPassword
                 backupFolderName = BackupFolderBookmark.displayName
@@ -319,14 +225,7 @@ struct SettingsTab: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await NotificationAccess.shared.refresh() } }
             }
-            .onChange(of: fontStyleRaw) { _, newValue in
-                handleFontChanged(to: AppFontStyle(rawValue: newValue) ?? .system)
-            }
-            .onChange(of: appearanceRaw) { _, _ in AppearanceMode.apply() }
-            .onChange(of: themeStore.themeID) { _, _ in
-                AppFontStyle.current.applyUIKitAppearance()   // 導覽列、分段選擇器換色
-            }
-            .alert("清除所有資料？", isPresented: $showWipeConfirm) {
+            .appAlert("清除所有資料？", isPresented: $showWipeConfirm) {
                 Button("全部清除", role: .destructive) { wipeAllData() }
                 Button("取消", role: .cancel) {}
             } message: {
@@ -377,7 +276,7 @@ struct SettingsTab: View {
                 }
                 .ignoresSafeArea()
             }
-            .alert(importConfirmTitle, isPresented: $showImportConfirm) {
+            .appAlert(importConfirmTitle, isPresented: $showImportConfirm) {
                 Button("只匯入交易，不更動帳戶餘額") {
                     runImport(adjustBalances: false)
                 }
@@ -390,15 +289,15 @@ struct SettingsTab: View {
             } message: {
                 Text(importConfirmMessage)
             }
-            .alert("提示", isPresented: Binding(
+            .appAlert("提示", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
             )) {
-                Button("好", role: .cancel) {}
+                Button("好") {}
             } message: {
                 Text(alertMessage ?? "")
             }
-            .alert("備份密碼", isPresented: $showPasswordMenu) {
+            .appAlert("備份密碼", isPresented: $showPasswordMenu) {
                 Button(hasBackupPassword ? "更新備份密碼" : "設定備份密碼") {
                     // 等 Alert 收起後再開輸入框，才不會被吞掉
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -407,11 +306,10 @@ struct SettingsTab: View {
                     }
                 }
                 if hasBackupPassword {
-                    Button("關閉備份密碼") {
+                    Button("關閉備份密碼", role: .destructive) {
                         BackupKeychain.clear()
                         hasBackupPassword = false
                     }
-                    .foregroundStyle(Color.appTextStrikingF)
                 }
                 Button("取消", role: .cancel) {}
             } message: {
@@ -419,7 +317,7 @@ struct SettingsTab: View {
                      ? "目前已設定備份密碼。更新後，用舊密碼加密的備份仍需輸入舊密碼才能還原。關閉後，之後的備份將不加密。"
                      : "尚未設定備份密碼。目前自動備份與手動備份皆為未加密 CSV；設定密碼後會改為 AES 加密。")
             }
-            .alert(hasBackupPassword ? "更新備份密碼" : "設定備份密碼", isPresented: $showSetPassword) {
+            .appAlert(hasBackupPassword ? "更新備份密碼" : "設定備份密碼", isPresented: $showSetPassword) {
                 SecureField("輸入備份密碼", text: $backupPasswordInput)
                 Button("儲存") {
                     let pw = backupPasswordInput.trimmingCharacters(in: .whitespaces)
@@ -431,7 +329,7 @@ struct SettingsTab: View {
             } message: {
                 Text("加密備份與自動備份會用這組密碼。忘記密碼將無法還原加密備份。")
             }
-            .alert("輸入備份密碼", isPresented: $showImportPassword) {
+            .appAlert("輸入備份密碼", isPresented: $showImportPassword) {
                 SecureField("備份密碼", text: $importPasswordInput)
                 Button("解密匯入") {
                     let pw = importPasswordInput
@@ -450,7 +348,7 @@ struct SettingsTab: View {
                      ? "密碼錯誤或檔案已損毀，請再試一次。"
                      : "這是加密備份，請輸入當初設定的備份密碼。")
             }
-            .alert("輸入備份密碼", isPresented: $showAuthPassword) {
+            .appAlert("輸入備份密碼", isPresented: $showAuthPassword) {
                 SecureField("備份密碼", text: $authPasswordInput)
                 Button("確認") {
                     let input = authPasswordInput.trimmingCharacters(in: .whitespaces)
@@ -483,26 +381,25 @@ struct SettingsTab: View {
                 }
             }
         }
-        .tint(Color.appTextStriking)   // 蓋掉從 TabView 繼承的 appCard tint
     }
 
-    // MARK: - 字體切換
+    // MARK: - 外觀與安全鎖
 
-    private func handleFontChanged(to style: AppFontStyle) {
-        style.applyUIKitAppearance()
+    private var appearanceFooter: String? {
+        if let d = AppFont.shared.downloading { return "正在下載\(d)…" }
+        if let f = AppFont.shared.failed { return "\(f)下載失敗，請連接網路後重新選擇。" }
+        return nil
+    }
 
-        // 系統字體或已下載 → 直接生效
-        guard !style.isAvailable else { return }
-
-        // 尚未下載 → 向系統要求下載
-        isDownloadingFont = true
-        AppFontStyle.download(style) { success in
-            isDownloadingFont = false
-            if success {
-                fontRevision += 1          // 通知根視圖重新套用字體
-                style.applyUIKitAppearance()
-            } else {
-                alertMessage = "無法下載「\(style.rawValue)」，請確認網路連線後再試一次。"
+    /// 開啟和關閉都要先驗證本人
+    private var lockBinding: Binding<Bool> {
+        Binding {
+            securityManager.isBiometricLockEnabled
+        } set: { on in
+            securityManager.authenticate(reason: on ? "驗證以啟用安全鎖" : "驗證以關閉安全鎖") { success in
+                guard success else { return }
+                securityManager.isBiometricLockEnabled = on
+                securityManager.isUnlocked = true
             }
         }
     }
