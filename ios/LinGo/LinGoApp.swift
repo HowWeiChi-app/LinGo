@@ -89,6 +89,11 @@ private struct AppRootView: View {
 
             switch newPhase {
             case .active:
+                Task {
+                    await Cloud.shared.recoverSession()   // 平常什麼都不做
+                    await Cloud.shared.loadSubscription()
+                    await ProStore.shared.syncStore()
+                }
                 AppFont.shared.prepare()   // 上次沒網路、字體沒下載成功的話再試一次
                 Reminders.sync()
 

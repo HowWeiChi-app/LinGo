@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		4C0000000000000000000012 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 4C0000000000000000000011 /* RevenueCat */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		4C0000000000000000000001 /* LinGo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LinGo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4C0000000000000000000012 /* RevenueCat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -64,6 +69,9 @@
 				4C0000000000000000000002 /* LinGo */,
 			);
 			name = LinGo;
+			packageProductDependencies = (
+				4C0000000000000000000011 /* RevenueCat */,
+			);
 			productName = LinGo;
 			productReference = 4C0000000000000000000001 /* LinGo.app */;
 			productType = "com.apple.product-type.application";
@@ -93,6 +101,9 @@
 			);
 			mainGroup = 4C0000000000000000000003;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4C0000000000000000000010 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4C0000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -267,6 +278,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		4C0000000000000000000010 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.107.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4C0000000000000000000011 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4C0000000000000000000010 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 4C0000000000000000000009 /* Project object */;
 }

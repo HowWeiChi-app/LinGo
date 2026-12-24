@@ -318,9 +318,9 @@ struct AboutView: View {
                 }
                 SectionBox(header: "隱私", footer: "帳本存在這台裝置，備份位置由你決定；放在 iCloud 雲碟的備份，刪除 App 後仍會保留。檢查更新時只向 GitHub 讀版本資訊。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase）。兩者都不送出帳本資料。") {
                     VStack(spacing: 0) {
-                        link("隱私權政策", "https://howweichi-app.github.io/privacy/")
+                        link("隱私權政策", "https://howweichi.me/privacy/")
                         Divider()
-                        link("服務條款", "https://howweichi-app.github.io/terms/")
+                        link("服務條款", "https://howweichi.me/terms/")
                         Divider()
                         link("GitHub 原始碼", "https://github.com/HowWeiChi-app/LinGo")
                     }

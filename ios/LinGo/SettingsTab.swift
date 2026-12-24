@@ -128,7 +128,7 @@ struct SettingsTab: View {
                         VStack(spacing: 0) {
                             SettingsRow("person.crop.circle.fill", "帳號", cloud.session.map { "已登入 \($0.email)" } ?? "登入後可查看 Pro 狀態") { CloudAccountView() }
                             Divider().padding(.leading, 42)
-                            SettingsRow("sparkles", "零記 Pro", cloud.planName) { ProSettingsView() }
+                            SettingsRow("sparkles", "零記 Pro", ProStore.shared.planName) { ProSettingsView() }
                         }
                     }
                     SectionBox(header: "帳本", verticalPadding: 6) {

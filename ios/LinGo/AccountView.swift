@@ -27,11 +27,12 @@ struct CloudAccountView: View {
         .themedBackground(title: "帳號")
         .navigationTitle("帳號")
         .task { await cloud.loadSubscription() }
+        .proMergePrompt()
         .appAlert("登出？", isPresented: $confirmSignOut) {
             Button("登出", role: .destructive) { cloud.signOut() }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("這台裝置上的帳本不受影響。")
+            Text("此裝置上的帳本不受影響。")
         }
         .appAlert(message ?? "", isPresented: Binding(get: { message != nil },
                                                    set: { if !$0 { message = nil } })) {
@@ -43,7 +44,7 @@ struct CloudAccountView: View {
 
     @ViewBuilder
     private func signedInSections(_ session: Cloud.Session) -> some View {
-        SectionBox(footer: "帳本只存在這台裝置，不會上傳。") {
+        SectionBox(footer: "帳本只存在此裝置，不會上傳。") {
             VStack(spacing: 0) {
                 LabeledContent("Email", value: session.email).sectionRow()
                 Divider()
@@ -54,7 +55,7 @@ struct CloudAccountView: View {
                 }
             }
         }
-        SectionBox(footer: "這是和捲字共用的帳號。要刪除帳號請到捲字，捲字的資料也會一起刪除。") {
+        SectionBox(footer: "此帳號與捲字共用。登出只影響零記，捲字會維持登入。") {
             SettingsButton("登出", destructive: true) { confirmSignOut = true }
         }
     }
@@ -63,7 +64,7 @@ struct CloudAccountView: View {
 
     @ViewBuilder
     private var signInSections: some View {
-        SectionBox(header: "登入", footer: "和捲字是同一個帳號，用來確認 Pro。帳本不會上傳。") {
+        SectionBox(header: "登入", footer: "與捲字使用同一個帳號，登入後可使用已購買的 GOs PRO。帳本不會上傳。") {
             VStack(spacing: 0) {
                 TextField("Email", text: $email)
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
