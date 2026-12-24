@@ -181,3 +181,31 @@ struct FontLoadingMask: View {
         }
     }
 }
+
+/// 離開中分頁的畫面截圖壓在分頁列下方，在新分頁上淡出（同零記 LinGo：整個畫面一起淡，只有分頁列不淡）。
+@MainActor enum TabCrossfade {
+    static func run() {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        // UIKit has already picked the new tab but not drawn it: the whole tab container as it looks now,
+        // not just the page, so the bars and buttons around the page fade with it
+        guard let tabs = windows.lazy.compactMap({ find($0.rootViewController) }).first,
+              let picture = tabs.view.snapshotView(afterScreenUpdates: false) else { return }
+        picture.isUserInteractionEnabled = false
+        picture.frame = tabs.view.bounds
+        if let bar = tabs.view.subviews.first(where: { tabs.tabBar.isDescendant(of: $0) }) {
+            tabs.view.insertSubview(picture, belowSubview: bar)
+        } else {
+            tabs.view.addSubview(picture)
+        }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            picture.alpha = 0
+        } completion: { _ in picture.removeFromSuperview() }
+    }
+
+    private static func find(_ vc: UIViewController?) -> UITabBarController? {
+        guard let vc else { return nil }
+        if let t = vc as? UITabBarController { return t }
+        for c in vc.children { if let t = find(c) { return t } }
+        return nil
+    }
+}

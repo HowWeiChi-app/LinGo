@@ -137,6 +137,12 @@ struct MainTabs: View {
 
     @State private var tab: AppTab = .summary
 
+    /// 從頁面裡的按鈕換分頁：舊畫面淡出成新畫面（TabCrossfade）；點分頁列則直接切換，和捲字一樣
+    private func select(_ new: AppTab) {
+        if new != tab { TabCrossfade.run() }
+        tab = new
+    }
+
     // MARK: - 預設分類種子
 
     private static let expenseCategorySeed: [(name: String, icon: String, hex: String)] = [
@@ -163,7 +169,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             // 系統分頁列，只換圖示（TabBar.swift）；順序要和 TabIcons.order 一致
-            Tab(value: AppTab.summary) { SummaryTab { tab = .add } } label: { TabIcons.image("house").accessibilityLabel("摘要") }
+            Tab(value: AppTab.summary) { SummaryTab { select(.add) } } label: { TabIcons.image("house").accessibilityLabel("摘要") }
             Tab(value: AppTab.ledger) { LedgerTab() } label: { TabIcons.image("text.book.closed").accessibilityLabel("帳本") }
             Tab(value: AppTab.add) { RecordTab() } label: { TabIcons.image("plus.app").accessibilityLabel("記帳") }
             Tab(value: AppTab.analytics) { AnalyticsTab() } label: { TabIcons.image("chart.bar").accessibilityLabel("分析") }
@@ -173,7 +179,6 @@ struct MainTabs: View {
         .transaction(value: tab) { $0.animation = nil }
         .background(TabBarStyler())
         .tint(Color.themeAccent)
-        .tabBarMinimizeBehavior(.never)   // 分頁列固定顯示完整大小
         .onAppear {
             Self.preloadDefaultData(in: modelContext)
             RecurringService.processDueTransactions(in: modelContext)
