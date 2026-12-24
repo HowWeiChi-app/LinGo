@@ -10,7 +10,7 @@ struct AddAccountSheet: View {
     @State private var type: AccountType = .cash
     @State private var balance = ""
 
-    /// 由 SettingsTab 傳入，負責實際寫入 SwiftData
+    /// 由呼叫的頁面傳入，負責實際寫入 SwiftData
     let onSave: (String, AccountType, Double) -> Void
 
     private enum Field: Hashable {
@@ -66,7 +66,7 @@ struct BudgetSheet: View {
 
     @State private var amount: String
 
-    /// 由 SettingsTab 傳入，負責實際寫入 SwiftData
+    /// 由呼叫的頁面傳入，負責實際寫入 SwiftData
     let onSave: (Double) -> Void
 
     private enum Field { case amount }
