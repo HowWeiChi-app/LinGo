@@ -285,6 +285,7 @@ struct AboutView: View {
         ("程式碼", "採 PolyForm Noncommercial 1.0.0 授權，不可商業使用。"),
         ("圖示與插圖", "介面圖示為 Apple SF Symbols，插圖由 HowWeiChi 設計。"),
         ("字型", "Apple 系統字型，包含 San Francisco、New York、Chalkboard SE，以及中文的蘋方、手札、宋體與圓體。"),
+        ("購買功能", "使用 RevenueCat purchases-ios，MIT 授權，Copyright (c) 2024 RevenueCat, Inc."),
     ]
 
     var body: some View {

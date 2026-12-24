@@ -15,7 +15,7 @@ enum ProPlan: CaseIterable, Identifiable {
     var name: String { self == .gos ? "GOs PRO" : "零記 Pro" }
     var blurb: String { self == .gos ? "零記、捲字與 GOs PRO 合作服務" : "只有零記，一次付清" }
 
-    /// 商店的商品 ID。Apple 規定每個 App 用自己的商品，所以和捲字賣的 `gos.pro_monthly` 不同；
+    /// 商店的商品 ID。每個 App 要有自己的商品（跨 App 共用的 Suites 要 iOS 27），所以和捲字賣的 `gos.pro_monthly` 不同；
     /// 開頭一定要是 `gos.pro_`，捲字和伺服器靠它認出 GOs PRO。
     func productID(_ period: ProPeriod) -> String {
         self == .gos ? "gos.pro_\(period.rawValue).lingo" : "lingo.pro_lifetime"
@@ -65,8 +65,8 @@ final class ProStore {
 
     /// 這支手機的商店紀錄裡有零記 Pro 買斷（有 GOs PRO 時也會列出來）
     private(set) var hasLifetime = false
-    /// 訂閱是在零記買的，才能從這裡管理
-    var managesHere: Bool { bought == .gos }
+    /// 訂閱是在零記買的，才能從這裡管理（RevenueCat 的紀錄兩個 App 共用，在捲字買的也會出現）
+    private(set) var managesHere = false
     private(set) var localExpires: Date?
 
     struct NotOpen: LocalizedError {
@@ -154,6 +154,7 @@ final class ProStore {
     private func apply(_ info: CustomerInfo) {
         let gos = info.activeSubscriptions.filter { $0.hasPrefix("gos.pro_") }
         hasLifetime = ownsLifetime(info)
+        managesHere = gos.contains { $0.hasSuffix(".lingo") }
         bought = !gos.isEmpty ? .gos : hasLifetime ? .lingo : nil
         localExpires = gos.compactMap { info.expirationDate(forProductIdentifier: $0) }.max()
     }
@@ -262,8 +263,12 @@ final class ProStore {
         // 兩個 App 的訂閱是分開的，App Store 不會擋重複訂閱：先問帳號有沒有，問不到就不賣
         if Cloud.shared.signedIn {
             await Cloud.shared.loadSubscription()
+            guard Cloud.shared.signedIn else { throw Failure(message: "登入已過期，請重新登入後再購買。") }
             if Cloud.shared.isGosPro { throw Failure(message: "此帳號已有 GOs PRO，無須重複購買。") }
-            if Cloud.shared.subscriptionFailed { throw Failure(message: "無法確認此帳號的方案，為避免重複付款，請稍後再試。") }
+            guard let account = Cloud.shared.subscription, !Cloud.shared.subscriptionFailed else { throw Failure(message: "無法確認此帳號的方案，為避免重複付款，請稍後再試。") }
+            if plan == .gos, account.plan == "juango", account.renewing == true {
+                throw Failure(message: "您已訂閱捲字 Pro。請至捲字升級到 GOs PRO，以免重複付款；升級後零記也能使用。")
+            }
         }
         guard try await buy(plan.productID(period)) else { return nil }
         if storeUser == nil { return "購買完成。購買紀錄儲存於此裝置的 Apple 帳號；如需於其他裝置使用，登入後可合併至帳號。" }
@@ -444,7 +449,7 @@ struct ProPaywall: View {
                 .disabled(busy)
             Text(plan == .lingo ? "\(pro.price(plan, period))，一次付清。"
                  : Cloud.shared.subscription?.plan == "juango"
-                 ? "您已有捲字 Pro，GOs PRO 已包含捲字 Pro。如為訂閱中，請改至捲字升級，剩餘費用由 App Store 按比例退還。"
+                 ? "您已有捲字 Pro，GOs PRO 已包含捲字 Pro。訂閱中請改至捲字升級，剩餘費用由 App Store 按比例退還。"
                  : "\(pro.price(plan, period)) / \(period.unit)，自動續訂。")
                 .font(.app(.footnote)).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
         }
@@ -530,7 +535,7 @@ struct ProSettingsView: View {
             let date = sub?.expires.map { "\($0.formatted(.dateTime.year().month().day().locale(.zh))) \(sub?.renewing == true ? "續訂" : "到期")" }
             out.append((name, date ?? "使用中"))
         }
-        if pro.managesHere, !cloud.isGosPro {   // 伺服器的紀錄還沒到
+        if pro.plan == .gos, !cloud.isGosPro {   // 伺服器的紀錄還沒到
             out.append((ProPlan.gos.name, pro.localExpires.map { "\($0.formatted(.dateTime.year().month().day().locale(.zh)))" } ?? "使用中"))
         }
         if pro.hasLifetime { out.append((ProPlan.lingo.name, "買斷")) }

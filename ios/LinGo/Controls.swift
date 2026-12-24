@@ -505,7 +505,7 @@ struct OutlinedSegmentedPicker<Selection: Hashable>: View {
         }
         .padding(.trailing, 1.5)
         .padding(.bottom, 2)
-        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: selection) { _, _ in AppSettings.shared.haptics }
     }
 }
 
