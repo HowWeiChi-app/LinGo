@@ -202,12 +202,11 @@ struct SettingsView: View {
                             Divider()
                             LabeledContent("主要貨幣", value: "新台幣 (TWD)").sectionRow()
                             Divider()
-                            LabeledContent("版本", value: "\(AppUpdate.currentVersion)(\(AppUpdate.currentBuild))").sectionRow()
+                            LabeledContent("版本", value: appVersion).sectionRow()
                             Divider()
                             SettingsTextLink("關於與授權") { AboutView() }
                         }
                     }
-                    UpdateSection()
                     SectionBox(header: "重設與清除") {
                         SettingsButton("清除所有資料", destructive: true) {
                             authorizeAction(reason: "驗證身分以清除所有資料") { showWipeConfirm = true }
@@ -403,6 +402,11 @@ struct SettingsView: View {
     }
 
     // MARK: - 外觀與安全鎖
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "")(\(info?["CFBundleVersion"] as? String ?? ""))"
+    }
 
     private var appearanceFooter: String? {
         if let d = AppFont.shared.downloading { return "正在下載\(d)…" }

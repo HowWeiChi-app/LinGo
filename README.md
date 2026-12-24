@@ -17,7 +17,6 @@
 - **初次使用**：開場、登入（可略過）、設定每月預算與外觀，再用新手導覽介紹主要功能；設定的「說明」可以重看
 - **帳號與 Pro**：用 Email 驗證碼登入，和捲字同一個帳號；在捲字買的 GOs PRO，登入零記就算數，購買項目會列在「設定 › 零記 Pro」。登入不是必要的，現在的功能全部免費；零記自己的商店還沒開通
 - **App 捷徑**：用 Siri 或捷徑 App「記一筆支出」
-- **App 內更新**（側載版）：打開時檢查新版、簽名快到期時提醒，交給 SideInstaller 重新安裝
 
 貨幣目前只有新台幣。規劃中的學生功能寫在[路線圖](docs/路線圖.md)。
 
@@ -53,7 +52,6 @@
 |---|---|
 | `ios/` | iPhone App（原生 SwiftUI），程式碼在 `ios/LinGo/`。分頁是 `HomeTab`、`AnalyticsTab`、`RecordTab`、`LedgerTab`、`ProfileTab`，資料模型在 `Core.swift`，備份在 `Backup.swift`、`BackupImport.swift` |
 | `docs/` | 專案架構（`專案架構.md`）、路線圖（`路線圖.md`） |
-| `release/` | 更新資訊（`latest.json`），已安裝的 App 讀它檢查新版 |
 | `tools/` | 發版腳本（`發版.sh`） |
 | `.github/workflows/` | 自動化流程：編譯 iPhone App |
 

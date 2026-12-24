@@ -49,7 +49,6 @@ private struct AppRootView: View {
                 if settings.onboarded {
                     MainTabs()
                         .modelContainer(modelContainer)
-                        .modifier(UpdateReminders())   // 新版與簽名到期提醒（鎖定畫面蓋在它上面）
                         .accessibilityHidden(Tour.shared.index != nil)
                         .transition(.opacity)
                 } else {
