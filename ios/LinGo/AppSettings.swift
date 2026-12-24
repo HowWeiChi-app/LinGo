@@ -12,14 +12,28 @@ import SwiftUI
     var themeID: String { didSet { d.set(themeID, forKey: "appThemeID") } }
     /// `AppFont.options` 的位置；存的是名稱
     var fontStyle: Int { didSet { d.set(AppFont.options[fontStyle].name, forKey: "appFontStyle") } }
-    /// 選單和按鈕的震動；iPhone「設定 › 聲音與觸覺回饋」可以整個關掉
-    let haptics = true
+    /// 選單、按鈕和存檔的震動
+    var haptics: Bool { didSet { d.set(haptics, forKey: "haptics") } }
+    /// 看過開場和登入
+    var welcomed: Bool { didSet { d.set(welcomed, forKey: "welcomed") } }
+    /// 完成初始設定
+    var onboarded: Bool { didSet { d.set(onboarded, forKey: "onboarded") } }
+
+    /// 有歡迎畫面之前就在用的人：已經有帳本資料，不用再走一次
+    func skipWelcome(hasData: Bool) {
+        guard hasData, d.object(forKey: "onboarded") == nil else { return }
+        welcomed = true
+        onboarded = true
+    }
 
     /// 改版前的字體名稱對到現在的選項。翩翩體就是現在的「手札」；手札體改用它，雅痞體沒有對應，改回系統
     private static let oldFonts = ["預設": "系統", "翩翩體": "手札", "手札體": "手札", "宋體": "襯線", "雅痞體": "系統"]
 
     private init() {
         appearance = d.integer(forKey: "appAppearance")
+        haptics = d.object(forKey: "haptics") as? Bool ?? true
+        welcomed = d.bool(forKey: "welcomed")
+        onboarded = d.bool(forKey: "onboarded")
         themeID = d.string(forKey: "appThemeID") ?? AppTheme.all[0].id
         let font = d.string(forKey: "appFontStyle") ?? ""
         fontStyle = AppFont.options.firstIndex { $0.name == Self.oldFonts[font] ?? font } ?? 0

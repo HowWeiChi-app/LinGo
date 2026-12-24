@@ -175,7 +175,7 @@ private struct AppMenu<Items: View>: ViewModifier {
                 start = p
                 moved = false
                 place.touch = p
-                if atTouch { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                if atTouch, AppSettings.shared.haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
                 onOpen()
                 open = true
             } moved: { p in
@@ -758,5 +758,16 @@ struct AppDateRow: View {
             }
             .presentationDetents([.height(time ? 320 : 480)]).calmSheet()
         }
+    }
+}
+
+struct AppMenuHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).font(.app(.footnote, .semibold)).foregroundStyle(.textSecondary)
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 }

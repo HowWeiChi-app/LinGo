@@ -46,9 +46,17 @@ private struct AppRootView: View {
             PaperGrainView().ignoresSafeArea()
             // 主內容（資料就緒後顯示 MainTabs）
             if let modelContainer {
-                MainTabs()
-                    .modelContainer(modelContainer)
-                    .modifier(UpdateReminders())   // 新版與簽名到期提醒（鎖定畫面蓋在它上面）
+                if settings.onboarded {
+                    MainTabs()
+                        .modelContainer(modelContainer)
+                        .modifier(UpdateReminders())   // 新版與簽名到期提醒（鎖定畫面蓋在它上面）
+                        .accessibilityHidden(Tour.shared.index != nil)
+                        .transition(.opacity)
+                } else {
+                    WelcomeGate()
+                        .modelContainer(modelContainer)
+                        .readableColumn().hingeCentered().transition(.opacity)
+                }
             } else if let storeError {
                 VStack(spacing: 18) {
                     EmptyState("無法開啟帳本資料", icon: "exclamationmark.triangle.fill", message: storeError)
@@ -62,6 +70,8 @@ private struct AppRootView: View {
                 ProgressView { Text("正在開啟帳本…").font(.app(.subheadline)).foregroundStyle(.textSecondary) }
             }
         }
+        .animation(.easeInOut(duration: 0.4), value: settings.onboarded)
+        .overlay { TourOverlay() }   // 新手導覽
         .task(loadStore)
 
         // 冷啟動：若已啟用鎖且未解鎖，立刻遮住並驗證
@@ -119,9 +129,11 @@ private struct AppRootView: View {
     private func loadStore() {
         guard modelContainer == nil else { return }
         do {
-            modelContainer = try ModelContainer(
+            let container = try ModelContainer(
                 for: Account.self, Category.self, Budget.self, Transaction.self
             )
+            settings.skipWelcome(hasData: (try? container.mainContext.fetchCount(FetchDescriptor<Account>())) ?? 1 > 0)
+            modelContainer = container
             storeError = nil
         } catch {
             storeError = error.localizedDescription
@@ -179,6 +191,7 @@ struct MainTabs: View {
         .transaction(value: tab) { $0.animation = nil }
         .background(TabBarStyler())
         .tint(Color.themeAccent)
+        .onChange(of: Tour.shared.step?.tab) { _, t in if let t { tab = t } }
         .onAppear {
             Self.preloadDefaultData(in: modelContext)
             RecurringService.processDueTransactions(in: modelContext)

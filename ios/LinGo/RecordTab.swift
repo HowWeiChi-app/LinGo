@@ -27,7 +27,7 @@ struct RecordTab: View {
     @State private var transactionDate = Date()
     @State private var tagsString = ""
     @State private var isRecurring = false
-    @State private var notice: String?
+    @State private var savedCount = 0
 
     // MARK: 鍵盤聚焦控制
 
@@ -69,7 +69,7 @@ struct RecordTab: View {
                                   fromAccount: $selectedFromAccount, toAccount: $selectedToAccount,
                                   date: $transactionDate, note: $noteString, tags: $tagsString,
                                   isRecurring: $isRecurring, recurrence: $recurrence,
-                                  categories: categories, accounts: accounts, focus: $focusedField)
+                                  categories: categories, accounts: accounts, focus: $focusedField, tour: true)
                     .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28).hingeCentered()
             }
             .scrollDismissesKeyboard(.immediately)
@@ -77,9 +77,7 @@ struct RecordTab: View {
             .navigationTitle("記帳")
             .themedBackground(title: "記帳", tabRoot: true)
             .ownBarItems(canSave ? [OwnBarButton(title: "儲存", icon: "checkmark", showsTitle: true) { saveTransaction() }] : [], back: false)
-            .appAlert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-                Button("好") { notice = nil }
-            }
+            .sensoryFeedback(.success, trigger: savedCount) { _, _ in AppSettings.shared.haptics }
 
             // MARK: 預設值
 
@@ -158,10 +156,9 @@ struct RecordTab: View {
         try? modelContext.save()
         Task { await Reminders.recordedToday() }
 
-        let saved = "已新增\(transactionType.rawValue) $\(Int(amount).formatted())"
         resetForm()
         recurrence = .monthly
-        withAnimation { notice = saved }
+        savedCount += 1
     }
 
     private func resetForm() {

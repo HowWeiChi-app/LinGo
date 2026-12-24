@@ -524,7 +524,7 @@ private struct OwnBarItems<Items: View>: ViewModifier {
                     Color.black.opacity(0.001).onTapGesture { open = false }.accessibilityLabel("關閉選單")
                 }
                 LiquidMorph(open: $open, model: model, size: size, anchor: level ? .topLeading : .topTrailing,
-                            maxHeight: height - top - 24) {
+                            maxHeight: height - top - max(24, model.page.bottom + 8)) {   // 長選單停在分頁列上方
                     layout {
                         if menuFirst { menuButton }
                         ForEach(buttons.indices, id: \.self) { i in

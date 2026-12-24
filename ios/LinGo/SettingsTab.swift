@@ -27,6 +27,8 @@ struct SettingsTab: View {
     // MARK: - 清除資料
 
     @State private var showWipeConfirm = false
+    @State private var showReplayConfirm = false
+    @State private var showAutoBackup = false
 
     // MARK: - 自動匯出設定
 
@@ -152,12 +154,15 @@ struct SettingsTab: View {
                             ThemeGrid(selection: $settings.themeID).padding(.vertical, 10)
                         }
                     }
+                    SectionBox {
+                        Toggle("震動回饋", isOn: $settings.haptics).sectionRow()
+                    }
                     SectionBox(header: "安全") {
                         Toggle("Face ID 安全鎖", isOn: lockBinding).sectionRow()
                     }
                     SectionBox(header: "備份", footer: hasBackupPassword
                                ? "備份會加密，分享的 CSV 不加密。忘記密碼就無法還原。"
-                               : "沒有備份密碼時，備份和分享的 CSV 都不加密。", verticalPadding: 6) {
+                               : "沒有備份密碼時，備份和分享的 CSV 都不加密。", verticalPadding: 6, tour: "backup") {
                         VStack(spacing: 0) {
                             SettingsRow("clock.arrow.circlepath", "自動備份", autoBackupSummary) { AutoBackupSettings() }
                             Divider().padding(.leading, 42)
@@ -193,6 +198,10 @@ struct SettingsTab: View {
                     }
                     SectionBox(header: "說明") {
                         VStack(spacing: 0) {
+                            SettingsButton("重看新手導覽") { Tour.shared.start(after: 0) }
+                            Divider()
+                            SettingsButton("重做初始設定") { showReplayConfirm = true }
+                            Divider()
                             LabeledContent("主要貨幣", value: "新台幣 (TWD)").sectionRow()
                             Divider()
                             LabeledContent("版本", value: "\(AppUpdate.currentVersion)(\(AppUpdate.currentBuild))").sectionRow()
@@ -225,6 +234,12 @@ struct SettingsTab: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await NotificationAccess.shared.refresh() } }
             }
+            .navigationDestination(isPresented: $showAutoBackup) { AutoBackupSettings() }
+            .onChange(of: Tour.shared.opensBackup) { _, on in if on { Tour.shared.opensBackup = false; showAutoBackup = true } }
+            .appAlert("重做初始設定？", isPresented: $showReplayConfirm) {
+                Button("開始") { settings.welcomed = true; settings.onboarded = false }
+                Button("取消", role: .cancel) {}
+            } message: { Text("將重新設定每月預算、提醒與外觀。帳本資料將保留。") }
             .appAlert("清除所有資料？", isPresented: $showWipeConfirm) {
                 Button("全部清除", role: .destructive) { wipeAllData() }
                 Button("取消", role: .cancel) {}

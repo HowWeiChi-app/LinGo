@@ -18,11 +18,13 @@ struct TransactionFields: View {
     let categories: [Category]
     let accounts: [Account]
     var focus: FocusState<TransactionField?>.Binding
+    /// 新手導覽只介紹記帳分頁的，不是編輯視窗的
+    var tour = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             OutlinedSegmentedPicker(selection: $type, options: TransactionType.allCases.map { ($0, $0.rawValue) })
-            SectionBox(header: "金額") {
+            SectionBox(header: "金額", tour: tour ? "record" : nil) {
                 HStack(spacing: 8) {
                     Text("$").foregroundStyle(.textSecondary)
                     AmountField(prompt: "0", text: $amount, focus: focus, field: .amount)
@@ -43,7 +45,7 @@ struct TransactionFields: View {
                     }
                 }
             }
-            SectionBox(header: "詳細資訊") {
+            SectionBox(header: "詳細資訊", tour: tour ? "recurring" : nil) {
                 VStack(spacing: 0) {
                     AppDateRow(title: "交易日期", date: $date).sectionRow()
                     Divider()

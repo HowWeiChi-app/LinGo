@@ -24,7 +24,7 @@ struct SummaryTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    SectionBox(header: now.formatted(Date.FormatStyle().month().day().weekday(.wide).locale(.zh)), verticalPadding: 14) {
+                    SectionBox(header: now.formatted(Date.FormatStyle().month().day().weekday(.wide).locale(.zh)), verticalPadding: 14, tour: "today") {
                         VStack(spacing: 12) {
                             // 有零用錢訂閱才顯示，不受月份切換影響
                             if let countdown = AllowanceCountdown(transactions: transactions, now: now) {

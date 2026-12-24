@@ -3,7 +3,10 @@ import SwiftData
 
 // MARK: - 主視圖：帳本歷史與篩選
 
+enum TransactionSort: String, CaseIterable { case newest = "最新在前", oldest = "最舊在前", amount = "金額由高到低" }
+
 struct LedgerTab: View {
+    @Environment(\.modelContext) private var modelContext
     @State private var editingTransaction: Transaction?
 
     @Query(sort: \Transaction.date, order: .reverse)
@@ -17,6 +20,11 @@ struct LedgerTab: View {
     @State private var searchText = ""
     @State private var selectedType: TransactionType? = nil       // nil = 全部
     @State private var selectedCategory: Category? = nil          // nil = 全部
+
+    @AppStorage("ledgerSort") private var sort = TransactionSort.newest
+    @State private var selecting = false
+    @State private var selection = Set<PersistentIdentifier>()
+    @State private var confirmBulkDelete = false
 
     // MARK: 篩選選單選項
 
@@ -61,10 +69,13 @@ struct LedgerTab: View {
         }
     }
 
-    /// 依日期分組，新的在前（交易本來就照時間排好）
+    /// 選取的、而且現在看得到的：換了篩選之後，看不到的不會被一起刪掉
+    private var picked: [Transaction] { selection.isEmpty ? [] : filteredTransactions.filter { selection.contains($0.persistentModelID) } }
+
+    /// 依日期分組（交易本來就照時間排好，新的在前）
     private var dayGroups: [(day: Date, items: [Transaction])] {
         var groups: [(day: Date, items: [Transaction])] = []
-        for tx in filteredTransactions {
+        for tx in sort == .oldest ? filteredTransactions.reversed() : filteredTransactions {
             let day = Calendar.current.startOfDay(for: tx.date)
             if groups.last?.day == day { groups[groups.count - 1].items.append(tx) } else { groups.append((day, [tx])) }
         }
@@ -78,7 +89,7 @@ struct LedgerTab: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
-                    SearchRow(text: $searchText, prompt: "搜尋備註、商店或標籤", inList: false)
+                    SearchRow(text: $searchText, prompt: "搜尋商店或備註", inList: false).tourSpot("ledger")
                     OutlinedSegmentedPicker(selection: $selectedType, options: typeOptions)
                     if groups.isEmpty {
                         if allTransactions.isEmpty {
@@ -87,15 +98,10 @@ struct LedgerTab: View {
                             EmptyState("沒有符合篩選條件的交易", icon: "magnifyingglass").padding(.vertical, 40)
                         }
                     }
-                    ForEach(groups, id: \.day) { group in
-                        SectionBox(header: dayLabel(group.day), horizontalPadding: 0) {
-                            LazyVStack(spacing: 0) {
-                                ForEach(Array(group.items.enumerated()), id: \.element.persistentModelID) { i, tx in
-                                    if i > 0 { Divider().padding(.horizontal, 16) }
-                                    TransactionItem(transaction: tx, detail: detail) { editingTransaction = tx }
-                                }
-                            }
-                        }
+                    if sort == .amount {   // 照金額排就不分日期
+                        if !groups.isEmpty { section(nil, filteredTransactions.sorted { $0.amount > $1.amount }) }
+                    } else {
+                        ForEach(groups, id: \.day) { section(dayLabel($0.day), $0.items) }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -113,11 +119,38 @@ struct LedgerTab: View {
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle("帳本")
             .themedBackground(title: "帳本", tabRoot: true)
-            // 轉帳沒有分類，不放選單；有在篩選時圖示換成實心
-            .ownBarItems([], menu: selectedType == .transfer ? nil
-                         : ("分類", selectedCategory == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"), back: false) {
-                AppChoices(selection: $selectedCategory, options: categoryOptions)
+            // 有在篩選分類時圖示換成實心
+            .ownBarItems(allTransactions.isEmpty ? [] : [OwnBarButton(title: selecting ? "完成" : "選取", icon: selecting ? "checkmark" : "checklist") {
+                selecting.toggle(); selection = []
+            }], menu: ("排序與篩選", selectedCategory == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"),
+                         menuFirst: true, back: false) {
+                AppMenuHeader("排序")
+                AppChoices(selection: $sort, options: TransactionSort.allCases.map { ($0.rawValue, $0) })
+                if selectedType != .transfer {   // 轉帳沒有分類
+                    AppMenuHeader("分類")
+                    AppChoices(selection: $selectedCategory, options: categoryOptions)
+                }
             }
+            // above the tab bar: a bottom toolbar here is drawn underneath it
+            .safeAreaInset(edge: .bottom) {
+                if selecting && !picked.isEmpty {
+                    HStack {
+                        Spacer()
+                        Button("刪除 \(picked.count) 筆", pulso: "trash", role: .destructive) { confirmBulkDelete = true }
+                            .buttonStyle(PillButtonStyle(foreground: .red)).fixedSize()
+                    }
+                    .font(.app(.body))
+                    .controlSize(.large)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+                }
+            }
+            .appAlert("刪除 \(picked.count) 筆交易？", isPresented: $confirmBulkDelete) {
+                Button("刪除", role: .destructive) { modelContext.remove(picked); selecting = false; selection = [] }
+                Button("取消", role: .cancel) {}
+            } message: { Text("帳戶餘額會一併還原，且無法復原刪除的交易。") }
+            // 全部刪光時，右上角的「完成」會跟著消失
+            .onChange(of: allTransactions.isEmpty) { _, empty in if empty { selecting = false; selection = [] } }
             // 切換類型時，重設分類為「全部」（避免殘留不屬於該類型的分類）
             .onChange(of: selectedType) { _, _ in
                 selectedCategory = nil
@@ -131,6 +164,22 @@ struct LedgerTab: View {
                 EditTransactionView(transaction: tx)
             }
         }
+    }
+
+    private func section(_ header: String?, _ items: [Transaction]) -> some View {
+        SectionBox(header: header, horizontalPadding: 0) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { i, tx in
+                    if i > 0 { Divider().padding(.horizontal, 16) }
+                    TransactionItem(transaction: tx, detail: detail, selected: selecting ? selection.contains(tx.persistentModelID) : nil,
+                                    pick: { toggle(tx) }) { editingTransaction = tx }
+                }
+            }
+        }
+    }
+
+    private func toggle(_ tx: Transaction) {
+        if selection.contains(tx.persistentModelID) { selection.remove(tx.persistentModelID) } else { selection.insert(tx.persistentModelID) }
     }
 
     private func detail(_ tx: Transaction) -> String {

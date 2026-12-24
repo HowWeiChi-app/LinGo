@@ -358,6 +358,8 @@ struct TransactionRow: View {
     let detail: String
     /// 點了會打開的列，右邊放箭頭
     var opens = false
+    /// 多選時有沒有選取；nil 是沒有在多選
+    var selected: Bool? = nil
 
     private var isTransfer: Bool { transaction.type == .transfer }
 
@@ -368,6 +370,9 @@ struct TransactionRow: View {
 
     private var content: some View {
         HStack(spacing: 14) {
+            if let selected {
+                LIcon(selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Color.themeAccent : .secondary)
+            }
             LIcon(isTransfer ? "arrow.left.arrow.right" : transaction.category?.iconName ?? "questionmark.circle")
                 .foregroundStyle(Color.themeAccent).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
@@ -377,10 +382,11 @@ struct TransactionRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(amountColor)
                 .lineLimit(1).fixedSize()
-            if opens { LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary) }
+            if opens, selected == nil { LIcon("chevron.right").font(.app(.footnote, .semibold)).foregroundStyle(.textTertiary) }
         }
         .sectionRow()
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected == true ? .isSelected : [])
     }
 
     private var title: String {
@@ -411,14 +417,16 @@ struct TransactionRow: View {
 struct TransactionItem: View {
     let transaction: Transaction
     let detail: (Transaction) -> String
+    var selected: Bool? = nil
+    var pick: () -> Void = {}
     let edit: () -> Void
     @Environment(\.modelContext) private var modelContext
 
     var body: some View {
-        SwipeToDeleteRow(edgeInset: 16, onTap: edit, onDelete: delete) {
+        SwipeToDeleteRow(enabled: selected == nil, edgeInset: 16, onTap: selected == nil ? edit : pick, onDelete: delete) {
             // 刪除後列還會多畫一次，讀已刪除的資料會閃退（detail 也會讀，所以要在這裡先擋）
             if !transaction.isDeleted, transaction.modelContext != nil {
-                TransactionRow(transaction: transaction, detail: detail(transaction), opens: true)
+                TransactionRow(transaction: transaction, detail: detail(transaction), opens: true, selected: selected)
             }
         }
         .appContextMenu {
@@ -427,11 +435,17 @@ struct TransactionItem: View {
         }
     }
 
-    private func delete() {
-        guard !transaction.isDeleted, transaction.modelContext != nil else { return }
-        transaction.revertBalanceEffect()      // 先還原餘額
-        modelContext.delete(transaction)
-        try? modelContext.save()
+    private func delete() { modelContext.remove([transaction]) }
+}
+
+extension ModelContext {
+    /// 刪除交易並還原帳戶餘額
+    func remove(_ transactions: [Transaction]) {
+        for t in transactions where !t.isDeleted && t.modelContext != nil {
+            t.revertBalanceEffect()      // 先還原餘額
+            delete(t)
+        }
+        try? save()
     }
 }
 

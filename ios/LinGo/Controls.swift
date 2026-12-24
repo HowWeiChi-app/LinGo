@@ -102,6 +102,7 @@ struct SectionBox<Content: View>: View {
     var fill: Color? = nil
     var verticalPadding: CGFloat = 4
     var horizontalPadding: CGFloat = 16
+    var tour: String? = nil
     @ViewBuilder let content: () -> Content
 
     /// 標題與腳註的左右縮排：和卡片內文（預設 16）對齊，不再各差 2pt
@@ -120,6 +121,7 @@ struct SectionBox<Content: View>: View {
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .outlinedHardShadow(radius: Radius.section, fill: fill ?? Color.cardFill)
+                .tourSpot(tour)
             if let footer {
                 Text(footer)
                     .font(.app(.footnote))
@@ -532,6 +534,24 @@ struct PillButtonStyle: ButtonStyle {
                 .foregroundStyle(fg)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: h)
+        }
+        .dimWhenDisabled()
+    }
+}
+
+/// 行內／精巧膠囊按鈕：保留墨線外框、硬邊位移陰影與 ownbar 同款下沉回彈，寬度隨內容收合
+struct CompactPillButtonStyle: ButtonStyle {
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        OutlinedPressBox(isPressed: configuration.isPressed, fill: prominent ? Color.themeAccent : Color.cardFill, corner: 100) {
+            configuration.label
+                .font(.app(.subheadline, .semibold))
+                .lineLimit(1)
+                .foregroundStyle(prominent ? Color.onAccent : Color.themeAccent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(minHeight: 36)
         }
         .dimWhenDisabled()
     }

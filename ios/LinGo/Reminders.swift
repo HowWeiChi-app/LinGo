@@ -21,6 +21,17 @@ enum Reminders {
         String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 
+    /// 存的是當天第幾分鐘，選時間的元件要的是 Date
+    static func time(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: .now) ?? .now },
+            set: {
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+
     static func sync() {
         Task { await schedule() }
     }
@@ -90,16 +101,6 @@ struct ReminderSettings: View {
     @AppStorage(Reminders.Keys.on) private var isOn = false
     @AppStorage(Reminders.Keys.minutes) private var minutes = Reminders.defaultMinutes
 
-    private var time: Binding<Date> {
-        Binding(
-            get: { Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now },
-            set: {
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-            }
-        )
-    }
-
     var body: some View {
         let blocked = isOn && NotificationAccess.shared.denied
 
@@ -110,7 +111,7 @@ struct ReminderSettings: View {
                         Toggle("每日提醒", isOn: $isOn).sectionRow()
                         if isOn {
                             Divider()
-                            AppDateRow(title: "提醒時間", date: time, time: true).sectionRow()
+                            AppDateRow(title: "提醒時間", date: Reminders.time($minutes), time: true).sectionRow()
                         }
                         if blocked {
                             Divider()

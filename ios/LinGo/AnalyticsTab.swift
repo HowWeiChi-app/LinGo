@@ -374,7 +374,7 @@ struct AnalyticsTab: View {
 
                     SectionBox { PeriodSwitcher(date: $anchorDate, component: rangeComponent) }
 
-                    SectionBox(header: "預算", verticalPadding: 16) {
+                    SectionBox(header: "預算", verticalPadding: 16, tour: "analytics") {
                         SectionAnimationTrigger(resetKey: AnyHashable(periodAnimationKey)) { isActive, session in
                             budgetContent(isActive: isActive, animationSession: session)
                                 .sectionFade(key: periodAnimationKey)
