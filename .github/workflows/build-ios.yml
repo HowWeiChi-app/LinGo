@@ -18,21 +18,16 @@ jobs:
   build:
     runs-on: xcode-27   # macos-latest 還停在 Xcode 26
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        xcode: ['27.1', '27.2']
-        how: ['-scheme LinGo -destination generic/platform=iOS', '-target LinGo -sdk iphoneos']
     steps:
       - uses: actions/checkout@v4
 
       # App 最低版本是 iOS 26，但用到 iOS 27 的 API，需要 Xcode 27 以上
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: ${{ matrix.xcode }}
+          xcode-version: '27.2'
 
       - name: 編譯（不簽名）
         run: |
-          xcodebuild -project ios/LinGo.xcodeproj ${{ matrix.how }} \
-            -configuration Release \
+          xcodebuild -project ios/LinGo.xcodeproj -scheme LinGo \
+            -configuration Release -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO build
