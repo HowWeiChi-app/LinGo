@@ -9,3 +9,9 @@ build/
 dist/
 *.xcarchive
 *.ipa
+
+# 每個人自己的簽名和手機（tools/裝到手機.sh）
+tools/本機設定.env
+
+# Claude Code 的本機資料
+.claude/

@@ -20,6 +20,8 @@
 
 貨幣目前只有新台幣。規劃中的學生功能寫在[路線圖](docs/路線圖.md)。
 
+**要一起開發的人先看[交接筆記](docs/交接筆記.md)**：怎麼開始、設計規則、規劃中的 AI 功能。
+
 ## 零用錢倒數
 
 主頁最上方顯示「距離下次發零用錢還有 N 天，每天平均還能花 $X」。
@@ -51,15 +53,15 @@
 | 路徑 | 內容 |
 |---|---|
 | `ios/` | iPhone App（原生 SwiftUI），程式碼在 `ios/LinGo/`。分頁是 `HomeTab`、`AnalyticsTab`、`RecordTab`、`LedgerTab`、`ProfileTab`，資料模型在 `Core.swift`，備份在 `Backup.swift`、`BackupImport.swift` |
-| `docs/` | 專案架構（`專案架構.md`）、路線圖（`路線圖.md`） |
-| `tools/` | 發版腳本（`發版.sh`） |
-| `.github/workflows/` | 自動化流程：編譯 iPhone App |
+| `docs/` | 交接筆記（`交接筆記.md`）、專案架構（`專案架構.md`）、路線圖（`路線圖.md`） |
+| `tools/` | 發版（`發版.sh`）、裝開發版到 iPhone（`裝到手機.sh`）、檢查設計（`檢查設計.py`） |
+| `.github/workflows/` | 自動化流程：編譯 iPhone App、檢查設計 |
 
 ## 安裝
 
 需求：iOS 26 以上；編譯需要 Xcode 27。
 
-沒有簽名的安裝檔和側載步驟在 [GitHub Releases](https://github.com/HowWeiChi-app/LinGo/releases)。自己編譯：用 Xcode 打開 `ios/LinGo.xcodeproj`，在 Signing & Capabilities 換成自己的 Team，執行到 iPhone 或模擬器。
+沒有簽名的安裝檔和側載步驟在 [GitHub Releases](https://github.com/HowWeiChi-app/LinGo/releases)。自己編譯：用 Xcode 打開 `ios/LinGo.xcodeproj`，執行到模擬器；要裝到 iPhone，照[交接筆記](docs/交接筆記.md#開始之前)填自己的 Team 再執行 `bash tools/裝到手機.sh`。
 
 只想確認能不能編譯：
 
@@ -90,4 +92,4 @@ CSV 和加密備份的內容相同，只有交易紀錄：
 
 程式碼以 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) 授權（全文見 `LICENSE`）：可以免費使用、修改和分享，但不能用在商業用途。介面使用的 Apple SF Symbols 依 Apple 的授權使用。
 
-帳本資料存在自己的裝置上；備份存到哪裡由你決定。App 打開時和進入設定頁時會向 GitHub 讀取版本資訊。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase），已登入時打開設定頁會讀取方案。這些連線都不送出帳本資料。
+帳本資料存在自己的裝置上；備份存到哪裡由你決定。登入帳號時，Email 會送到和捲字共用的帳號伺服器（Supabase），已登入時打開設定頁會讀取方案。這些連線都不送出帳本資料。

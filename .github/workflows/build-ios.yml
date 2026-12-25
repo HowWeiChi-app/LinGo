@@ -1,10 +1,14 @@
-# 編譯 iPhone App（原生 SwiftUI）：ios/ 有變動就會執行，確認程式能編譯成功。
+# 編譯 iPhone App（原生 SwiftUI）：main 和 PR 的 ios/ 有變動就會執行，確認程式能編譯成功。
 
 name: 編譯 iPhone App
 
 on:
   push:
     branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios.yml"
+  pull_request:
     paths:
       - "ios/**"
       - ".github/workflows/build-ios.yml"

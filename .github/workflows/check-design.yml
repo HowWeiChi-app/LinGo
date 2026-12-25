@@ -1,0 +1,31 @@
+# 檢查設計：每個 PR 都會跑，main 有新的推送也會跑。規則在 tools/檢查設計.py。
+# 動到共用元件、資料模型或專案設定的 PR 會先擋下，負責人看過後加上「已確認」標籤就會通過。
+
+name: 檢查設計
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 有沒有照捲字的寫法
+        run: python3 tools/檢查設計.py
+
+      - name: 有沒有動到要先問過的檔案
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, '已確認')
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: python3 tools/檢查設計.py --改動 "$BASE"
