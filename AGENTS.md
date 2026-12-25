@@ -11,6 +11,8 @@ SwiftUI + SwiftData 的 iPhone 記帳 App，最低 iOS 26，介面只有繁體�
 5. 檢查沒過就改程式，不要改檢查腳本，也不要把寫法加進它的例外清單。
 6. 不要放進金鑰、真名、學校、真實帳本。這個 repo 是公開的。
 
+7. **不要主動做 Android 版。** 使用者明確要求時，用 Dart（Flutter）寫在 `android/`，元件從捲字 JuanGo 的 `android/lib/` 搬；不用 Kotlin、Compose 或 React Native，也不要用 Flutter 改寫 iPhone 版。細節在交接筆記的「如果要做 Android 版」。
+
 ## 資料
 
 - 「商店名稱」存在 `Transaction.note`，「備註」存在 `tags`。
