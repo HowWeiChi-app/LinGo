@@ -86,15 +86,15 @@ latest() { git fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 install_commit() {
   if [ -e "$SRC/.git" ]; then git -C "$SRC" checkout -q --force --detach "$1"
   else git worktree prune; git worktree add -q --force --detach "$SRC" "$1"; fi
-  echo "== $BRANCH：$(git log -1 --format='%h %an %s' "$1")"
+  echo "== ${BRANCH}：$(git log -1 --format='%h %an %s' "$1")"
   build_and_install "$SRC"
 }
 
-now="$(latest)" || { echo "GitHub 上沒有分支 $BRANCH，或沒有網路" >&2; exit 1; }
+now="$(latest)" || { echo "GitHub 上沒有分支 ${BRANCH}，或沒有網路" >&2; exit 1; }
 if [ $FOLLOW = no ]; then install_commit "$now"; exit; fi
 
 done_commit=""
-echo "每分鐘看一次 GitHub 的 $BRANCH，Ctrl+C 停止"
+echo "每分鐘看一次 GitHub 的 ${BRANCH}，Ctrl+C 停止"
 while true; do
   if [ -n "$now" ] && [ "$now" != "$done_commit" ]; then
     # 編譯失敗就等下一個 commit；只是手機沒接上的話，下一分鐘再試
